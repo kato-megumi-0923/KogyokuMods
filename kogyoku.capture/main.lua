@@ -577,6 +577,7 @@ local function start_run(g, opts, once_mode, force_boss_clear, force_grind, ctx)
     run.grind_saw_activity = false
     grind_lock_check_at = runtime.elapsed + 1.0
     local gopts = build_grind_options(g, ctx, opts)
+    gopts.once = run.grind_stop_mode == "once"
     local ok_start, err_start = pcall(grind_mods.auto_kibo.start, grind_state, gopts, sc)
     if not ok_start then
       pcall(call_bridge, g, 'lock_release("kogyoku.capture")')
@@ -1577,9 +1578,7 @@ function mod.on_tick(ctx, dt)
       report(ctx, "idle", status_summary())
       sync_daily_progress(ctx)
       return
-    elseif gmode == "once" and grind_state and type(grind_state.message) == "string"
-      and grind_state.message:find("等待奇波刷新", 1, true)
-      and not (grind_state.dual_switch and grind_state.dual_switch.active) then
+    elseif gmode == "once" and grind_state.round_complete and not grind_state.dual_switch then
       local sum = string.format("刷怪完成本轮（击杀 %d · 抓捕 %d · 保留 %d）",
         grind_state.killed or 0, grind_state.caught or 0, grind_state.kept or 0)
       stop_run(g, sum, opts.keep_one_hp, ctx)

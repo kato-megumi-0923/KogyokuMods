@@ -3,6 +3,7 @@ local session = require("kibo_session")
 local placement = require("grind_move")
 local targets = require("grind_targets")
 local world = require("grind_world")
+local rounds = require("grind_round")
 local M = {}
 
 local direct_move_range = placement.direct_move_range
@@ -157,6 +158,7 @@ end
 
 local function credit_catch(state, ctx, id, lc, cur)
     state.caught = state.caught + 1
+    rounds.credit(state, id, false)
     state.consecutive_load_stalls = 0
     local rec = record_special(state, id, lc.slot, lc.name, lc.special_type, "已星结")
     if rec and ctx and ctx.log then
@@ -393,9 +395,7 @@ function M.start(state, options, scene)
     state.party_revive = nil
     state.revive_check_in = 0
     state.revive_cooldown_until = 0
-    state.last_dual_switch_at = 0
-    state.dual_empty_streak = 0
-    state.dual_groups_at_enter = 0
+    rounds.reset(state)
     if options and options.max_diff_on_special and actions.get_world_difficulty_info then
         local ok_d, dinfo = pcall(actions.get_world_difficulty_info, scene, scene.map_id)
         if ok_d and dinfo and dinfo.cur and dinfo.max then
@@ -480,7 +480,8 @@ local function pick_boss(state, scene)
     if not state.options.kill_boss then return end
     local origin, best, best_d2
     for id, entry in pairs(scene.kibo_targets or {}) do
-        if entry.is_boss and entry.has_kill and entry.has_boss_kill ~= false and not on_cooldown(state, id) then
+        if entry.is_boss and entry.has_kill and entry.has_boss_kill ~= false
+            and rounds.available(state, id) and not on_cooldown(state, id) then
             origin = origin or player_xyz(scene)
             if not origin then return end
             local d2 = dist_sq(origin, entry)
@@ -524,9 +525,9 @@ local function pick_next_target(state, scene, has_purple)
                     best_catch, best_catch_d2 = entry, d2
                 end
             end
-            if entry.has_kill then
+            if entry.has_kill and rounds.available(state, id) then
                 if entry.no_server_data then
-                    if not best_unconfirmed or d2 < best_unconfirmed_d2 then
+                    if rounds.allow_static(state, id) and (not best_unconfirmed or d2 < best_unconfirmed_d2) then
                         best_unconfirmed, best_unconfirmed_d2 = entry, d2
                     end
                 elseif not best_kill or d2 < best_kill_d2 then
@@ -535,7 +536,7 @@ local function pick_next_target(state, scene, has_purple)
             end
         end
     end
-    return best_catch or best_kill or best_unconfirmed
+    return best_catch or best_kill or (best_unconfirmed and rounds.pick(state, scene, on_cooldown, true)) or best_unconfirmed
 end
 
 local function abandon_current(state, ctx, reason, cooldown_sec, is_hard, scene)
@@ -596,8 +597,7 @@ local function poll_deaths(state, ctx, scene, cur)
         if actions.death_confirmed(scene, m) then
             if not m.wmid or m.wmid == cur.id then cur.killed_slots[m.slot] = true end
             if cur.nearby_retry then cur.nearby_retry[id] = math.huge end
-            state.killed = state.killed + 1
-            state.consecutive_load_stalls = 0
+            rounds.kill(state, m.wmid or cur.id)
             cur.death_checks[id] = nil
         elseif state.clock - check.since >= phase_lock_timeout then
             cur.death_checks[id] = nil
@@ -617,7 +617,7 @@ local function waiting_for_death(state, cur, info)
             if info and (info.server_complete or info.server_empty
                 or (not m.is_boss and info.visible_slots and not info.visible_slots[m.slot])) then
                 state.late_deaths = state.late_deaths or {}
-                state.late_deaths[id] = {member = m, deadline = state.clock + death_sync_grace}
+                state.late_deaths[id] = {member = m, wmid = cur.id, deadline = state.clock + death_sync_grace}
                 cur.death_checks[id] = nil
             else
                 format_progress(state, "等待奇波转阶段或确认死亡")
@@ -635,8 +635,7 @@ local function poll_late_deaths(state, scene)
         if state.clock > check.deadline then
             state.late_deaths[id] = nil
         elseif actions.death_confirmed(scene, check.member) then
-            state.killed = state.killed + 1
-            state.consecutive_load_stalls = 0
+            rounds.kill(state, check.member.wmid or check.wmid)
             state.late_deaths[id] = nil
             format_progress(state, state.last_status_text or "继续刷怪")
         end
@@ -653,6 +652,7 @@ local function finish_current(state, scene, ctx, gstatus, info)
             if outcome == "waiting_sync" then return false end
         end
         reset_pending_special_status(state, ctx, cur, "未星结（目标已消失）", true)
+        rounds.finished(state, cur)
         if scene.kibo_targets then
             scene.kibo_targets[cur.id] = nil
         end
@@ -1339,6 +1339,7 @@ local function sync_scanned_specials(state, scene)
 end
 
 local function try_nearby_loaded(state, scene, exclude_id, force, ctx)
+    if exclude_id and rounds.replaying(state) then return false end
     if not actions.find_loaded_nearby_group then return false end
     if actions.swimming(scene) or is_stuck_air(state) then return false end
     if not force and (state.nearby_check_in or 0) > 0 then return false end
@@ -1354,6 +1355,7 @@ local function try_nearby_loaded(state, scene, exclude_id, force, ctx)
     local ignore = active_hard_cooldowns(state, exclude_id)
     local entry, info = actions.find_loaded_nearby_group(scene, active_options(state), lazy_can_catch, ignore, actions.kill_range)
     if not entry then return false end
+    if not entry.has_catch and not rounds.available(state, entry.id) then return false end
     state.cooldowns[entry.id] = nil
     release_terrain(state)
     start_group(state, scene, entry, ctx)
@@ -1772,8 +1774,7 @@ local function nearby_result(state, cur, m, res)
     elseif res == "killed" then
         if m.wmid == cur.id then cur.killed_slots[m.slot] = true end
         cur.nearby_retry[m.entity_id] = math.huge
-        state.killed = state.killed + 1
-        state.consecutive_load_stalls = 0
+        rounds.kill(state, m.wmid or cur.id)
     elseif res ~= "damaged" and res ~= "probing" and res ~= "waiting_text" then
         cur.nearby_retry[m.entity_id] = state.clock + 1
     end
@@ -2193,8 +2194,7 @@ local function step_process(state, ctx, scene, cur, info)
                 stalled = "等待奇波转阶段或确认死亡"
             elseif res == "killed" then
                 cur.killed_slots[m.slot] = true
-                state.killed = state.killed + 1
-                state.consecutive_load_stalls = 0
+                rounds.kill(state, m.wmid or cur.id)
                 killed = true
             elseif res == "damaged" then
                 attempt.damaged, attempt.since, attempt.retry_at = true, nil, nil
@@ -2582,6 +2582,7 @@ local function switch_hybrid(state, scene, fallback)
 end
 
 local function acquire_target(state, scene, dt, ctx)
+    if state.dual_switch or state.round_complete then return false end
     if state.hybrid_fallback and state.hybrid_check_at and state.clock >= state.hybrid_check_at
         and not state.current and not state.late_deaths and not state.late_catches
         and not state.airborne_recovery then
@@ -2592,6 +2593,7 @@ local function acquire_target(state, scene, dt, ctx)
         if not scene.kibo_scan then actions.begin_scan(scene) end
         return false
     end
+    if rounds.before_pick(state, ctx, scene, actions, format_progress) then return false end
     local can_catch, catch_block_reason = false, nil
     local has_special = has_catch_candidate(state, scene)
     if has_special then
@@ -2617,6 +2619,13 @@ local function acquire_target(state, scene, dt, ctx)
             return false
         end
     end
+    if rounds.replaying(state) then
+        local entry = (can_catch and pick_catch_target(state, scene)) or rounds.pick(state, scene, on_cooldown)
+        if entry then
+            start_group(state, scene, entry, ctx)
+            return true
+        end
+    end
     local boss = pick_boss(state, scene)
     if boss then
         start_group(state, scene, boss, ctx)
@@ -2630,6 +2639,13 @@ local function acquire_target(state, scene, dt, ctx)
     if next_entry then
         start_group(state, scene, next_entry, ctx)
         return true
+    end
+    if state.late_deaths or state.late_catches then
+        format_progress(state, "等待击杀或星结结果确认")
+        return false
+    end
+    if catch_block_reason ~= "box_full" and rounds.exhausted(state, ctx, scene, actions, session, format_progress) then
+        return false
     end
     state.scan_in = (state.scan_in or 0) - dt
     if state.scan_in <= 0 then
@@ -2708,38 +2724,6 @@ local function acquire_target(state, scene, dt, ctx)
             format_progress(state, format_wait_text(base_wait, waited))
         end
     end
-    -- 双图轮替（新芽山谷 100 <-> 弗利斯城邦 101）：当前地图无可打目标时自动切到另一张大地图。
-    if not state.hybrid_fallback and catch_block_reason ~= "box_full"
-        and state.options and state.options.dual_map
-        and type(state.options.transfer_world) == "function"
-        and (scene.map_id == 100 or scene.map_id == 101)
-        and not state.dual_switch and not state.diff_switch then
-        local worked_here = (state.groups_done or 0) > (state.dual_groups_at_enter or 0)
-        local streak = worked_here and 0 or (state.dual_empty_streak or 0)
-        local target = scene.map_id == 100 and 101 or 100
-        local remote_ready = streak > 0 and actions.has_remote_series_ready
-            and actions.has_remote_series_ready(scene, target, state.options)
-        local cooldown_ok = streak == 0 or remote_ready or (state.clock - (state.last_dual_switch_at or 0)) >= 30.0
-        if cooldown_ok then
-            if type(state.options.can_switch_world) == "function" and not state.options.can_switch_world(target) then
-                return false
-            end
-            local target_name = target == 100 and "新芽山谷" or "弗利斯城邦"
-            state.dual_switch = {
-                from = scene.map_id,
-                target = target,
-                target_name = target_name,
-                started_at = state.clock or 0,
-                sent = false,
-                next_streak = worked_here and 0 or (streak + 1),
-            }
-            if remote_ready and ctx and ctx.log then
-                ctx.log("一键刷怪 · 远端缓存感知到" .. target_name .. "有目标已刷新，提前回访")
-            end
-            format_progress(state, "双图轮替：切换至" .. target_name .. "...")
-            return false
-        end
-    end
     -- 指定系列均处于刷新冷却时，若开启元素兜底则自动切换至元素模式继续刷怪（每 4 秒核对主系列刷新）。
     if state.element_options and not state.hybrid_fallback and catch_block_reason ~= "box_full"
         and not state.late_deaths and not state.late_catches and not state.airborne_recovery
@@ -2747,84 +2731,8 @@ local function acquire_target(state, scene, dt, ctx)
         switch_hybrid(state, scene, true)
         return false
     end
+    state.round_complete = state.options.once == true
     return false
-end
-
-local function step_dual_map_switch(state, ctx, scene)
-    local ds = state.dual_switch
-    if not ds then return end
-    if scene and scene.map_id == ds.target then
-        state.dual_switch = nil
-        state.map_id = scene.map_id
-        state.waiting_respawn = false
-        state.waiting_since = nil
-        state.waiting_text_sec = nil
-        state.waiting_base_text = nil
-        state.hybrid_fallback, state.hybrid_check_at, state.hybrid_checking = nil, nil, nil
-        state.paused_by_ui = nil
-        state.cooldowns = {}
-        state.hard_cooldowns = {}
-        state.consecutive_load_stalls = 0
-        state.late_deaths = nil
-        state.late_catches = nil
-        state.special_records = {}
-        state.special_order = {}
-        state.scan_in = 0
-        state.await_scan = scene.kibo_scan_generation or 0
-        scene.kibo_scan = nil
-        scene.kibo_nearby = nil
-        scene.kibo_boss_watch = nil
-        state.dual_groups_at_enter = state.groups_done or 0
-        state.dual_empty_streak = ds.next_streak or 0
-        state.last_dual_switch_at = state.clock or 0
-        -- 新地图重新采集难度基线
-        state.diff_origin = nil
-        state.diff_max = nil
-        state.diff_boosted = false
-        state.diff_unsupported = false
-        if state.options and state.options.max_diff_on_special and actions.get_world_difficulty_info then
-            local ok_d, dinfo = pcall(actions.get_world_difficulty_info, scene, scene.map_id)
-            if ok_d and dinfo and dinfo.cur and dinfo.max then
-                state.diff_origin = dinfo.cur
-                state.diff_max = dinfo.max
-            elseif ok_d and dinfo == nil then
-                state.diff_unsupported = true
-            end
-        end
-        if ctx and ctx.log then
-            ctx.log(string.format("一键刷怪 · 双图轮替已到达%s（地图 %d）", ds.target_name, ds.target))
-        end
-        format_progress(state, "已切换至" .. ds.target_name .. "，正在扫描奇波")
-        actions.begin_scan(scene)
-        return
-    end
-    if not ds.sent then
-        ds.sent = true
-        ds.started_at = state.clock or 0
-        local ok_t, tr = pcall(state.options.transfer_world, ds.target)
-        if not ok_t or tr ~= "ok" then
-            state.dual_switch = nil
-            state.dual_empty_streak = (state.dual_empty_streak or 0) + 1
-            state.last_dual_switch_at = state.clock or 0
-            if ctx and ctx.log then
-                ctx.log(string.format("一键刷怪 · 双图轮替切图失败（目标 %d）：%s", ds.target, tostring(tr)))
-            end
-            return
-        end
-        if ctx and ctx.log then
-            ctx.log(string.format("一键刷怪 · 双图轮替：地图 %d -> %s（%d）", ds.from, ds.target_name, ds.target))
-        end
-        format_progress(state, "双图轮替：正在传送至" .. ds.target_name .. "...")
-        return
-    end
-    if (state.clock or 0) - (ds.started_at or 0) >= 45.0 then
-        state.dual_switch = nil
-        state.dual_empty_streak = (state.dual_empty_streak or 0) + 1
-        state.last_dual_switch_at = state.clock or 0
-        if ctx and ctx.log then
-            ctx.log(string.format("一键刷怪 · 双图轮替等待超时（目标 %s），稍后重试", ds.target_name))
-        end
-    end
 end
 
 function M.tick(state, ctx, scene, dt, allowed, pause_reason)
@@ -2839,6 +2747,7 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
         format_progress(state, "等待进入大世界")
         return
     end
+    rounds.tick(state, ctx)
     local sw_active = state.diff_switch
     local rv_active = state.party_revive
     local allow_transit_map = sw_active and sw_active.used_transit
@@ -2933,7 +2842,7 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
         return
     end
     if state.dual_switch then
-        step_dual_map_switch(state, ctx, scene)
+        rounds.step_switch(state, ctx, scene, actions, format_progress)
         return
     end
 
@@ -2957,7 +2866,7 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
 
     -- Drive chunked Kibo scan when requested.
     local scan_options = active_options(state)
-    if state.waiting_respawn and scan_options and scan_options.pet_ids and (scene.kibo_scan_generation or 0) > 0
+    if state.waiting_respawn and not state.grind_round.until_at and scan_options and scan_options.pet_ids and (scene.kibo_scan_generation or 0) > 0
         and not in_transfer and actions.refresh_series then
         actions.refresh_series(scene, state.options, state.clock)
     end
@@ -2980,7 +2889,7 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
                 return
             end
             if state.dual_switch then
-                step_dual_map_switch(state, ctx, scene)
+                rounds.step_switch(state, ctx, scene, actions, format_progress)
                 return
             end
             if state.waiting_respawn and is_stuck_air(state) and actions.recover_ground

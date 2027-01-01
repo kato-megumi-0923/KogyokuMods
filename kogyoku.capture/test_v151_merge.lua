@@ -2,7 +2,7 @@
 -- 1) 指定系列 + 元素混合兜底模式（hybrid）
 -- 2) 等模型流式加载期间原地顺手清邻近普通怪（sweep_loading_neighbors）
 -- 3) 位移后实际落点偏差自动纠偏 1 次（retry_arrival）
--- 4) 双图轮替本地远端缓存提前感知刷新（has_remote_series_ready 绕过 30s 冷却）
+-- 4) 双图确认期间与等待期间，远端缓存均不得直接触发传送
 
 local function reset_env(mock_actions, mock_world)
     package.loaded["auto_kibo"] = nil
@@ -298,7 +298,7 @@ do
 end
 
 -- =========================================================================
--- 场景 4：双图轮替在 30s 空轮冷却内被远端缓存提前唤醒
+-- 场景 4：首次无目标后需复扫，连续两次跨图无收获才进入等待
 -- =========================================================================
 do
     local pos = { x = 0, y = 0, z = 0 }
@@ -343,21 +343,26 @@ do
             return "ok"
         end,
     }, scene)
-    -- 模拟刚刚空轮切图过来 5 秒（未满 30 秒空轮冷却）
-    state.dual_empty_streak = 1
-    state.last_dual_switch_at = 0
-    state.clock = 5.0
     scene.kibo_scan_generation = 1
     state.await_scan = 0
-
-    -- 远端未就绪时，5s < 30s 不得切图
     ak.tick(state, ctx, scene, 0.1, true)
-    assert(transferred_to == nil and state.dual_switch == nil, "远端未就绪且在 30s 冷却内不应切图")
-
-    -- 远端缓存感知到 101 已刷新 -> 立即绕过 30s 冷却发起切图
     remote_ready = true
     ak.tick(state, ctx, scene, 0.1, true)
-    assert(transferred_to == 101, "远端缓存感知刷新后应立即提前回访地图 101")
+    assert(not transferred_to, "不能根据远端缓存跳过本图复扫")
+    for _, target in ipairs({101, 100}) do
+        ak.tick(state, ctx, scene, 5, true)
+        assert(not transferred_to and scene.kibo_scan, "应先重新扫描")
+        ak.tick(state, ctx, scene, 0.1, true)
+        assert(transferred_to == target, "应按顺序跨图确认")
+        scene.map_id, transferred_to = target, nil
+        ak.tick(state, ctx, scene, 0.1, true)
+        ak.tick(state, ctx, scene, 0.1, true)
+    end
+    ak.tick(state, ctx, scene, 5, true)
+    ak.tick(state, ctx, scene, 0.1, true)
+    assert(state.waiting_respawn and state.grind_round.until_at, "连续两次空图应等待")
+    for _ = 1, 100 do ak.tick(state, ctx, scene, 1, true) end
+    assert(not transferred_to and not state.dual_switch, "等待期间远端缓存不得触发跨图")
 end
 
 print("ALL test_v151_merge PASS")
