@@ -1000,11 +1000,60 @@ function M.card_usable(cid, mon)
   return true
 end
 
+function M.parse_species_set(raw)
+  local set = {}
+  if type(raw) == "table" then
+    for k, v in pairs(raw) do
+      local pid = (type(k) == "number" and v == true) and math.floor(k) or tonumber(v)
+      if pid then pid = math.floor(pid) end
+      if pid and pid > 0 then set[pid] = true end
+    end
+    return set
+  end
+  for token in tostring(raw or ""):gmatch("[^,%s;|，；+]+") do
+    local pid = tonumber(token)
+    if pid then pid = math.floor(pid) end
+    if pid and pid > 0 then set[pid] = true end
+  end
+  return set
+end
+
+function M.has_custom_shiny_rule(opts)
+  if type(opts) ~= "table" then return false end
+  local species = M.parse_species_set(opts.custom_shiny_species)
+  if next(species) == nil then return false end
+  local order = M.parse_card_priority(opts.custom_shiny_card_priority)
+  return #order > 0
+end
+
+-- 判断目标是否命中「自定义纯闪光用卡」规则：
+-- 仅在目标严格为纯闪光（special == 2，不含异色 1/3 或星彩 4/5）且种类命中已选清单、
+-- 同时已配置自定义星结卡优先级时生效。
+function M.matches_custom_shiny(mon, opts)
+  if type(mon) ~= "table" or type(opts) ~= "table" then return false, nil end
+  if (tonumber(mon.special) or 0) ~= 2 then return false, nil end
+  local pid = tonumber(mon.pet_id) or 0
+  if pid <= 0 then return false, nil end
+  local species = M.parse_species_set(opts.custom_shiny_species)
+  if not species[math.floor(pid)] then return false, nil end
+  local order = M.parse_card_priority(opts.custom_shiny_card_priority)
+  if #order == 0 then return false, nil end
+  return true, order
+end
+
 -- 智能选卡：根据目标类型 + 用户配置的星结卡优先级 + 背包库存选择星结卡
+-- 第二返回值 reason：命中自定义纯闪光用卡时为 "custom_shiny"；自定义卡片均无库存时返回 0, "custom_shiny_missing"（不回退）。
 function M.pick_ball(mon, cards_map, cur_ball, opts)
   opts = opts or {}
   local function has(cid)
     return cid and cid > 0 and (cards_map[cid] or 0) > 0 and M.card_usable(cid, mon)
+  end
+  local is_custom_shiny, custom_order = M.matches_custom_shiny(mon, opts)
+  if is_custom_shiny then
+    for _, cid in ipairs(custom_order) do
+      if has(cid) then return cid, "custom_shiny" end
+    end
+    return 0, "custom_shiny_missing"
   end
   -- 工作奇波模式下，普通色非稀有首领（如普通雷冠牦/普通蓝晶刺）按普通卡优先级抓捕，避免狂烧无瑕星结卡；
   -- 若出现异色/闪光/星彩或稀有奇波，仍立即走特卡优先级确保稳抓。
@@ -1012,20 +1061,20 @@ function M.pick_ball(mon, cards_map, cur_ball, opts)
   local special = (tonumber(mon.special) or 0) > 0 or mon.rare or boss_uses_special
   -- 纯闪光优先幻彩星结卡（1000091）：必中并染为闪光星彩/闪光异色；已有星彩或异色不可用幻彩卡
   if opts.shiny_prismatic and mon.special == 2 and has(1000091) then
-    return 1000091
+    return 1000091, "shiny_prismatic"
   end
   local raw_priority = special and opts.special_card_priority or opts.normal_card_priority
   local legacy_id = special and opts.special_ball or opts.normal_ball
   local order = M.effective_card_order(raw_priority, legacy_id, special)
   for _, cid in ipairs(order) do
-    if has(cid) then return cid end
+    if has(cid) then return cid, nil end
   end
   -- 开关开启时，优先级列表全部无库存则回退到当前手持卡；
   -- 旧版未配置优先级列表时也保留原本的手持卡回退。
   if has(cur_ball) and (opts.fallback_hand_card or #M.parse_card_priority(raw_priority) == 0) then
-    return cur_ball
+    return cur_ball, "fallback_hand"
   end
-  return 0
+  return 0, "no_card"
 end
 
 -- 单目标最大星结重试次数：首领 / 异色 / 闪光 / 星彩 / 稀有奇波至少重试 12 次，避免过早放弃高价值目标

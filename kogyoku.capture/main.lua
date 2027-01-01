@@ -252,6 +252,8 @@ local function build_grind_options(g, ctx, opts)
   local card_opts = {
     special_card_priority = opts.special_card_priority,
     special_ball = opts.special_ball,
+    custom_shiny_species = opts.custom_shiny_species,
+    custom_shiny_card_priority = opts.custom_shiny_card_priority,
     shiny_prismatic = opts.shiny_prismatic,
     fallback_hand_card = opts.fallback_hand_card,
     cur_ball = world.cur_ball or 0,
@@ -285,6 +287,29 @@ local function build_grind_options(g, ctx, opts)
       local card_txt = cname and (cname .. "星结卡") or "星结卡"
       results.event(nil, "caught", eid_str, disp_name, lc.card_id, nil, label)
       results.event(nil, "event", "", "", nil, nil, string.format("%s已星结（%s）", disp_name, card_txt))
+      if ctx then results.flush(ctx) end
+    end,
+    on_custom_shiny_no_card = function(info)
+      local cur_opts = cached_opts or opts
+      local custom_order = planner.parse_card_priority(cur_opts and cur_opts.custom_shiny_card_priority or "")
+      local card_labels = {}
+      for _, cid in ipairs(custom_order) do
+        local cname = config.card_names[cid]
+        card_labels[#card_labels + 1] = cname and (cname .. "星结卡") or ("#" .. tostring(cid))
+      end
+      local cards_text = table.concat(card_labels, " / ")
+      local pet_name = tostring(info and info.pet_name or "奇波")
+      local map_id = tonumber(info and info.map_id) or world.id
+      results.emit_shiny_card_alert(ctx, {
+        clock = math.floor(runtime.elapsed or 0),
+        pet_id = info and info.pet_id or 0,
+        pet_name = pet_name,
+        cards_label = cards_text,
+        mode = "grind",
+        map_name = config.world_display_name(map_id),
+      })
+      results.event(nil, "event", "", pet_name, nil, nil,
+        cards_text ~= "" and ("纯闪光暂无指定星结卡（" .. cards_text .. "），已就地停手") or "纯闪光暂无指定星结卡，已就地停手")
       if ctx then results.flush(ctx) end
     end,
     on_need_card = function()
@@ -1054,6 +1079,8 @@ local function tick_grind_and_hotkey(g, ctx, opts, frame_dt)
     if grind_state.options.card_opts then
       grind_state.options.card_opts.special_card_priority = opts.special_card_priority
       grind_state.options.card_opts.special_ball = opts.special_ball
+      grind_state.options.card_opts.custom_shiny_species = opts.custom_shiny_species
+      grind_state.options.card_opts.custom_shiny_card_priority = opts.custom_shiny_card_priority
       grind_state.options.card_opts.shiny_prismatic = opts.shiny_prismatic
       grind_state.options.card_opts.fallback_hand_card = opts.fallback_hand_card
       grind_state.options.card_opts.cur_ball = world.cur_ball or 0

@@ -136,4 +136,40 @@ function M.flush(ctx)
   end
 end
 
+local alert_serial = 0
+
+-- 写出持久弹窗提醒事件，供小玉客户端展示不会自动关闭的置顶卡片（需手动关闭）。
+function M.emit_shiny_card_alert(ctx, info)
+  if not ctx or type(ctx.write_state) ~= "function" then return false end
+  info = type(info) == "table" and info or {}
+  alert_serial = alert_serial + 1
+  local clock_val = math.floor(tonumber(info.clock) or 0)
+  local alert_id = string.format("shiny-%010d-%04d-%06d", clock_val, alert_serial, math.random(0, 999999))
+  local pet_name = tostring(info.pet_name or "奇波")
+  if pet_name == "" then pet_name = "奇波" end
+  local cards_label = tostring(info.cards_label or "")
+  local msg = tostring(info.message or "")
+  if msg == "" then
+    if cards_label ~= "" then
+      msg = string.format("已发现【%s】纯闪光奇波，设定的指定星结卡（%s）暂无可用库存，已就地停手保留目标，请自行决定是否星结。",
+        pet_name, cards_label)
+    else
+      msg = string.format("已发现【%s】纯闪光奇波，暂无所设定的指定星结卡，已就地停手保留目标，请自行决定是否星结。", pet_name)
+    end
+  end
+  local payload = {
+    schema = 1,
+    id = alert_id,
+    kind = "custom_shiny_no_card",
+    pet_id = math.floor(tonumber(info.pet_id) or 0),
+    pet_name = pet_name,
+    cards_label = cards_label,
+    mode = tostring(info.mode or ""),
+    map_name = tostring(info.map_name or ""),
+    title = tostring(info.title or "发现指定闪光奇波 · 暂无设定星结卡"),
+    message = msg,
+  }
+  return pcall(ctx.write_state, "shiny-card-alert.json", json(payload)) == true
+end
+
 return M

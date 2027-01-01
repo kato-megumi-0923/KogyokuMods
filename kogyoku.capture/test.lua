@@ -471,4 +471,63 @@ local filtered = planner.filter_work_route(test_route, ready)
 assert(#filtered == 2 and filtered[1].map_id == q_first and filtered[2].map_id == nil,
   "过滤应只保留已刷新的 map_id 点位并保留无 map_id 的旧点位")
 
+-- 自定义纯闪光奇波用卡优先级：仅对所选奇波且严格为纯闪光（special==2，排除星彩/异色）生效；
+-- 设定的星结卡全无库存时返回 0, "custom_shiny_missing"，绝不回退特殊卡或手持卡。
+local custom_opts = {
+  custom_shiny_species = "500213,500369",
+  custom_shiny_card_priority = "1000091,1000006",
+  special_card_priority = "1000009,1000005",
+  normal_card_priority = "1000001",
+  shiny_prismatic = true,
+  fallback_hand_card = true,
+}
+assert(planner.has_custom_shiny_rule(custom_opts) == true, "已选奇波与卡片时应激活自定义纯闪光规则")
+assert(planner.has_custom_shiny_rule({ custom_shiny_species = "500213", custom_shiny_card_priority = "" }) == false,
+  "未配自定义卡片优先级时不应激活自定义规则")
+
+local pure_shiny_match = { pet_id = 500213, name = "菇噜噜", special = 2, is_boss = false, rare = false, dist = 6 }
+local c1, r1 = planner.pick_ball(pure_shiny_match, { [1000091] = 2, [1000009] = 5 }, 1000009, custom_opts)
+assert(c1 == 1000091 and r1 == "custom_shiny", "命中自定义纯闪光应优先用自定义列表第一张(幻彩)")
+
+local c2, r2 = planner.pick_ball(pure_shiny_match, { [1000006] = 3, [1000009] = 5 }, 1000009, custom_opts)
+assert(c2 == 1000006 and r2 == "custom_shiny", "自定义列表首卡无库存应顺延自定义列表第二张(卓然)")
+
+local c3, r3 = planner.pick_ball(pure_shiny_match, { [1000009] = 5, [1000005] = 5 }, 1000009, custom_opts)
+assert(c3 == 0 and r3 == "custom_shiny_missing",
+  "自定义纯闪光所列卡均无库存时必须直接返回 custom_shiny_missing 停手，绝不回退特卡或手持卡，got " .. tostring(c3) .. "/" .. tostring(r3))
+
+-- 同一奇波处于普通(0)/异色(1)/闪光异色(3)/星彩(4)/闪光星彩(5)时，绝不能触发自定义纯闪光规则
+for _, sp in ipairs({ 0, 1, 3, 4, 5 }) do
+  local non_pure = { pet_id = 500213, name = "菇噜噜", special = sp, is_boss = false, rare = false, dist = 6 }
+  local picked, reason = planner.pick_ball(non_pure, { [1000009] = 5, [1000001] = 5 }, 1000009, custom_opts)
+  assert(reason ~= "custom_shiny" and reason ~= "custom_shiny_missing",
+    "非纯闪光(special=" .. tostring(sp) .. ")不得触发自定义纯闪光规则")
+  local expect = (sp == 0) and 1000001 or 1000009
+  assert(picked == expect, "非纯闪光(special=" .. tostring(sp) .. ")应走常规优先级，got " .. tostring(picked))
+end
+
+-- 未在自定义清单内的其他奇波纯闪光：仍走原有 shiny_prismatic / special_card_priority 逻辑
+local other_shiny = { pet_id = 500214, name = "燃喵", special = 2, is_boss = false, rare = false, dist = 6 }
+local c_other, r_other = planner.pick_ball(other_shiny, { [1000009] = 5 }, 1000009, custom_opts)
+assert(c_other == 1000009 and r_other ~= "custom_shiny_missing", "未选物种的纯闪光应回落到常规特殊卡优先级")
+
+-- 验证 results.emit_shiny_card_alert 写出持久弹窗 JSON
+local results = require("results")
+local alert_written = {}
+local ok_alert = results.emit_shiny_card_alert({
+  write_state = function(name, content) alert_written[name] = content end,
+}, {
+  clock = 1234,
+  pet_id = 500213,
+  pet_name = "菇噜噜",
+  cards_label = "幻彩星结卡",
+  mode = "tour",
+  map_name = "弗利斯城邦",
+})
+assert(ok_alert == true, "emit_shiny_card_alert 应返回 true")
+local alert_json = alert_written["shiny-card-alert.json"] or ""
+assert(alert_json:find('"kind":"custom_shiny_no_card"', 1, true) ~= nil, "应包含 custom_shiny_no_card 类型")
+assert(alert_json:find("菇噜噜", 1, true) ~= nil and alert_json:find("幻彩星结卡", 1, true) ~= nil,
+  "弹窗文案应包含奇波名称与设定卡片")
+
 print("kogyoku.capture planner self-test ok")

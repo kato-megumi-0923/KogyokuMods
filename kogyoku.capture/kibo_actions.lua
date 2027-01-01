@@ -1408,7 +1408,7 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
                                 mem = mem, ment = ment, handle = mhandle, data = mdata, ap = ap,
                                 entity_id = entity_id, is_kibo = true, wmid = wmid,
                                 uuid = g.get(mdata, "UUID"),
-                                cfg_id = cfg_id, slot = slot,
+                                cfg_id = cfg_id, pet_id = einfo.pet_id, slot = slot,
                                 name = einfo.name or "奇波",
                                 hp = hp, max_hp = max_hp > 0 and max_hp or hp,
                                 is_boss = is_boss, catch_ratio = einfo.catch_ratio,
@@ -4119,11 +4119,15 @@ CFG.card_default_names = {
     [1000009] = "无瑕星结卡", [1000091] = "幻彩星结卡",
 }
 
-function M.best_catch_card(scene, card_opts, special_type)
+function M.has_custom_shiny_rule(card_opts)
+    return planner and planner.has_custom_shiny_rule and planner.has_custom_shiny_rule(card_opts) == true or false
+end
+
+function M.best_catch_card(scene, card_opts, special_type, pet_id)
     local g = scene.g
     local bag = g.invoke(scene.world, "get_BagMgr", CFG.none)
     local balls = bag and g.invoke(bag, "GetAllCapturePetBall", CFG.none)
-    if not balls then return nil end
+    if not balls then return nil, "no_bag" end
     local pcm_cls = find_class(scene, "kibo_pcm_cls", "Lens.Gameplay.Modules.BigWorld", "PetCatchManager")
     local cnt = g.invoke(balls, "get_Count", CFG.none) or 0
     local cards_map, by_id = {}, {}
@@ -4153,14 +4157,15 @@ function M.best_catch_card(scene, card_opts, special_type)
     local cur_ball = tonumber(opts.cur_ball) or 0
     local mon = {
         special = (type(special_type) == "number" and special_type > 0) and special_type or 1,
+        pet_id = tonumber(pet_id) or 0,
         is_boss = false,
         rare = false,
     }
-    local picked_id = planner.pick_ball(mon, cards_map, cur_ball, opts)
+    local picked_id, reason = planner.pick_ball(mon, cards_map, cur_ball, opts)
     if picked_id and picked_id > 0 and by_id[picked_id] then
-        return by_id[picked_id]
+        return by_id[picked_id], reason
     end
-    return nil
+    return nil, reason
 end
 
 M.best_purple_card = M.best_catch_card

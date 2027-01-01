@@ -286,7 +286,7 @@ local function reconcile_last_catch(state, ctx, scene, cur, gstatus, info)
     return false, nil
 end
 
-function M.stop(state, message, scene)
+function M.stop(state, message, scene, stop_opts)
     session.finish(state, scene)
     local was_running = state.running
     local cur = state.current
@@ -321,18 +321,22 @@ function M.stop(state, message, scene)
         end
     end
     if state.diff_boosted and state.diff_origin and scene and scene.map_id == state.map_id then
-        local in_combat = false
-        if actions.in_battle then
-            local ok_b, b = pcall(actions.in_battle, scene)
-            in_combat = ok_b and b == true
-        end
-        if not in_combat and actions.request_world_difficulty then
-            local ok_r = pcall(actions.request_world_difficulty, scene, state.map_id, state.diff_origin)
-            if ok_r then
-                restore_suffix = ("（已切回原难度 Lv.%d）"):format(state.diff_origin)
+        if stop_opts and stop_opts.preserve_scene then
+            restore_suffix = ("（保留现场未切回原难度 Lv.%d）"):format(state.diff_origin)
+        else
+            local in_combat = false
+            if actions.in_battle then
+                local ok_b, b = pcall(actions.in_battle, scene)
+                in_combat = ok_b and b == true
             end
-        elseif in_combat then
-            restore_suffix = ("（战斗中未切回原难度 Lv.%d）"):format(state.diff_origin)
+            if not in_combat and actions.request_world_difficulty then
+                local ok_r = pcall(actions.request_world_difficulty, scene, state.map_id, state.diff_origin)
+                if ok_r then
+                    restore_suffix = ("（已切回原难度 Lv.%d）"):format(state.diff_origin)
+                end
+            elseif in_combat then
+                restore_suffix = ("（战斗中未切回原难度 Lv.%d）"):format(state.diff_origin)
+            end
         end
         state.diff_boosted = false
     end
@@ -1287,20 +1291,27 @@ local function pick_nearest_unloaded(state, scene, cur, members)
     return best
 end
 
-local function get_catch_card(scene, state, special_type)
+local function get_catch_card(scene, state, special_type, pet_id)
     local fn = actions.best_catch_card or actions.best_purple_card
-    return fn and fn(scene, state and state.options and state.options.card_opts, special_type) or nil
+    if not fn then return nil, nil end
+    return fn(scene, state and state.options and state.options.card_opts, special_type, pet_id)
 end
 
 local function is_box_full(scene, force)
     return actions.pet_box_full ~= nil and actions.pet_box_full(scene, force) == true
 end
 
-can_catch_now = function(scene, state, force_box, special_type)
+can_catch_now = function(scene, state, force_box, special_type, pet_id)
     if is_box_full(scene, force_box) then return false, "box_full", nil end
-    local card = get_catch_card(scene, state, special_type)
-    if not card then return false, "no_card", nil end
-    return true, nil, card
+    local card, reason = get_catch_card(scene, state, special_type, pet_id)
+    if card then return true, nil, card end
+    -- 纯闪光在尚未加载出物种 pet_id 前，若用户配置了自定义纯闪光规则，需允许前往核实种类（命中且缺卡时再就地停手弹窗）
+    if special_type == 2 and not pet_id
+        and actions.has_custom_shiny_rule
+        and actions.has_custom_shiny_rule(state and state.options and state.options.card_opts) then
+        return true, "custom_shiny_probe", nil
+    end
+    return false, reason or "no_card", nil
 end
 
 local function sync_scanned_specials(state, scene)
@@ -1988,8 +1999,29 @@ local function step_process(state, ctx, scene, cur, info)
             format_progress(state, "当前场景不可星结，跳过特殊奇波")
             return
         end
-        local card = get_catch_card(scene, state, catch_target.special_type)
+        local card, card_reason = get_catch_card(scene, state, catch_target.special_type, catch_target.pet_id)
         if not card then
+            if card_reason == "custom_shiny_missing" then
+                local pet_name = tostring(catch_target.name or "奇波")
+                record_special(state, cur.id, catch_target.slot, pet_name,
+                    catch_target.special_type, "未星结（暂无指定星结卡，已就地停手）")
+                local stop_msg = ("已发现【%s】纯闪光奇波，暂无指定星结卡，已就地停手"):format(pet_name)
+                if ctx and ctx.log then
+                    ctx.log(("一键刷怪 · 已发现【%s】纯闪光(pet_id=%d)，暂无指定星结卡，已就地停手保留目标"):format(
+                        pet_name, tonumber(catch_target.pet_id) or 0))
+                end
+                if state.options and type(state.options.on_custom_shiny_no_card) == "function" then
+                    pcall(state.options.on_custom_shiny_no_card, {
+                        pet_id = catch_target.pet_id,
+                        pet_name = pet_name,
+                        special_type = catch_target.special_type,
+                        map_id = scene and scene.map_id or state.map_id,
+                        stop_msg = stop_msg,
+                    })
+                end
+                M.stop(state, stop_msg, scene, { preserve_scene = true })
+                return
+            end
             if state.options and type(state.options.on_need_card) == "function" then
                 pcall(state.options.on_need_card, catch_target.special_type)
             end

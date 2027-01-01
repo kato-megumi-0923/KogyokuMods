@@ -148,6 +148,8 @@ function M.init(deps)
       -- 选卡与制卡（normal_ball/special_ball 为旧版单卡配置，仅在未设置优先级列表时兼容回退）
       normal_card_priority = cfg_str(ctx, "normal_card_priority", ""),
       special_card_priority = cfg_str(ctx, "special_card_priority", ""),
+      custom_shiny_species = cfg_str(ctx, "custom_shiny_species", ""),
+      custom_shiny_card_priority = cfg_str(ctx, "custom_shiny_card_priority", ""),
       normal_ball = cfg_num(ctx, "normal_ball", 0, 0, 9999999),
       special_ball = cfg_num(ctx, "special_ball", 0, 0, 9999999),
       fallback_hand_card = cfg_bool(ctx, "fallback_hand_card", false),

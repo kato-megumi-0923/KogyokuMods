@@ -1245,8 +1245,34 @@ function M.init(deps)
           for k, v in pairs(opts) do pick_opts[k] = v end
           pick_opts.mode = run.mode
         end
-        local ball = planner.pick_ball(pick_catch, world.cards, world.cur_ball, pick_opts)
+        local ball, ball_reason = planner.pick_ball(pick_catch, world.cards, world.cur_ball, pick_opts)
         if ball <= 0 then
+          if ball_reason == "custom_shiny_missing" then
+            local custom_order = planner.parse_card_priority(pick_opts.custom_shiny_card_priority)
+            local card_labels = {}
+            for _, cid in ipairs(custom_order) do
+              local cname = config.card_names[cid]
+              card_labels[#card_labels + 1] = cname and (cname .. "星结卡") or ("#" .. tostring(cid))
+            end
+            local cards_text = table.concat(card_labels, " / ")
+            local pet_name = tostring(pick_catch.name or "奇波")
+            local stop_msg = string.format("已发现【%s】纯闪光奇波，暂无指定星结卡，已就地停手", pet_name)
+            results.emit_shiny_card_alert(ctx, {
+              clock = math.floor(runtime.elapsed or 0),
+              pet_id = pick_catch.pet_id,
+              pet_name = pet_name,
+              cards_label = cards_text,
+              mode = run.mode,
+              map_name = config.world_display_name(world.id),
+            })
+            results.event(nil, "event", "", pet_name, nil, nil,
+              cards_text ~= "" and ("纯闪光暂无指定星结卡（" .. cards_text .. "），已就地停手") or "纯闪光暂无指定星结卡，已就地停手")
+            results.flush(ctx)
+            ctx.log(string.format("星结停手 · 已发现【%s】纯闪光(pet_id=%d)，指定星结卡(%s)无库存，已就地停手等待手动处理",
+              pet_name, tonumber(pick_catch.pet_id) or 0, cards_text))
+            stop_run(g, stop_msg, opts.keep_one_hp, ctx)
+            return
+          end
           if opts.auto_craft then
             local normal_order = planner.effective_card_order(opts.normal_card_priority, opts.normal_ball, false)
             local craft_id = normal_order[1] or 0
