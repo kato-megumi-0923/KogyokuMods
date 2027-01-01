@@ -18,6 +18,7 @@ $luac = $luacCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 # 仅打包运行时需要的文件（不含 build.ps1 / test*.lua）
 $srcFiles = @(
   "mod.ini", "config.ui.json", "main.lua", "planner.lua", "game_bridge.lua", "results.lua",
+  "config.lua", "world_state.lua", "tour_runner.lua",
   "daily_job.lua",
   "data_points.lua", "data_work.lua", "work_points.lua",
   "grind_targets.lua", "grind_world.lua", "grind_move.lua",
