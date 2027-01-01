@@ -2,6 +2,6 @@
 return {
   id = "kogyoku.capture",
   version = "0.2.26",
-  sha8 = "601b49eb",
-  full = "0.2.26+601b49eb",
+  sha8 = "d9cf49d1",
+  full = "0.2.26+d9cf49d1",
 }

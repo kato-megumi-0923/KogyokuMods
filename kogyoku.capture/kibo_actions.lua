@@ -5,70 +5,87 @@ local placement = collect_actions
 local planner = require("planner")
 local M = {}
 
-local none = {}
-local int_arg = {"System.Int32"}
-local uint_arg = {"System.UInt32"}
-local two_ints = {"System.Int32", "System.Int32"}
-local bool_arg = {"System.Boolean"}
-local str_arg = {"System.String"}
-local obj_type_arg = {"Lens.Gameplay.Modules.Azur.EWorldObjectType"}
-local script_args = {"System.String", "System.String", "XLua.LuaTable"}
-local inject_sig = {
-    "System.Int32", "System.Int32", "System.Int32", "System.Int32",
-    "Lens.Gameplay.Modules.BigWorld.AddElementStruct",
-    "CustomBattleVerifyInfo",
-    "System.Collections.Generic.List<Protocal.Cs.AttributeEntry>",
-    "System.Int32",
-    "System.Collections.Generic.List<Protocal.Cs.BattleLinkNode>",
-    "System.Int32", "System.UInt64", "System.Int32"
-}
-local hit_monster_sig = {"Lens.Gameplay.Modules.BigWorld.EntityHandle", "System.Int32", "System.UInt32"}
-local handle_arg = {"Lens.Gameplay.Modules.BigWorld.EntityHandle"}
-local refund_sig = {"System.Int32", "System.UInt32"}
-local reject_sig = {"Lens.Gameplay.Modules.BigWorld.MonsterData"}
-local catch_type_sig = {"Lens.Gameplay.Modules.BigWorld.MonsterData.ECatchType"}
-local array_args = {"System.Type", "System.Int32"}
-local unit_array = {"Azur.Gameplay.Units.World.WorldUnit[]", "System.Int32"}
+local CFG = {
+    none = {},
+    int_arg = {"System.Int32"},
+    uint_arg = {"System.UInt32"},
+    two_ints = {"System.Int32", "System.Int32"},
+    bool_arg = {"System.Boolean"},
+    str_arg = {"System.String"},
+    obj_type_arg = {"Lens.Gameplay.Modules.Azur.EWorldObjectType"},
+    script_args = {"System.String", "System.String", "XLua.LuaTable"},
+    inject_sig = {
+        "System.Int32", "System.Int32", "System.Int32", "System.Int32",
+        "Lens.Gameplay.Modules.BigWorld.AddElementStruct",
+        "CustomBattleVerifyInfo",
+        "System.Collections.Generic.List<Protocal.Cs.AttributeEntry>",
+        "System.Int32",
+        "System.Collections.Generic.List<Protocal.Cs.BattleLinkNode>",
+        "System.Int32", "System.UInt64", "System.Int32"
+    },
+    hit_monster_sig = {"Lens.Gameplay.Modules.BigWorld.EntityHandle", "System.Int32", "System.UInt32"},
+    handle_arg = {"Lens.Gameplay.Modules.BigWorld.EntityHandle"},
+    refund_sig = {"System.Int32", "System.UInt32"},
+    reject_sig = {"Lens.Gameplay.Modules.BigWorld.MonsterData"},
+    catch_type_sig = {"Lens.Gameplay.Modules.BigWorld.MonsterData.ECatchType"},
+    array_args = {"System.Type", "System.Int32"},
+    unit_array = {"Azur.Gameplay.Units.World.WorldUnit[]", "System.Int32"},
 
-local fixed_enemies_type, random_enemies_type, boss_spawner_id = 50, 51, 99013
-local affix_boss_type = 53 -- EWorldObjectType.AffixBoss (未知气息·头目)
-local mythical_spawner_id = 99015
-local mythical_kibo_objects = {[100] = 200940, [101] = 200281}
-local boss_enemy_type = 1
-M.boss_approach_range = 8
-local camp_monster, camp_player, camp_neutral, camp_monster2, camp_other_player = 1, 2, 3, 7, 8
-local purple_card_quality, gold_card_quality = 3, 4
-local starshine_card_id, starshine_ball_type = 1000091, 10
-local catch_reject_none, catch_reject_hp_above, catch_reject_mythical_limit = 0, 4, 6
-local aoi_oor_exclude, aoi_oor_disappear = 3, 4
-local scan_batch = 20
-local max_probe_per_call = 8
-local default_max_burst_hits = 12
-M.kill_burst_hits = 16
-local damage_text_limit = 20
-local burst_time_budget = 0.032
-local weaken_time_budget = 0.030
-local preload_time_budget = 0.015
-local flush_every_hits = 15
-local recovery_batch_hits = 4
-M.kill_range = 50
-local nearby_inspect_cap = 8
-local nearby_handle_cap = 48
-local nearby_inspect_budget = 0.012
-local pet_box_cache_ttl = 15
-local catch_state_key = "__AzurLua_KogyokuCapture_KiboCatch"
-local diff_state_key = "__AzurLua_KogyokuCapture_WorldDiff"
-local diff_popup_pages = {
-    "PageWorldLevelChange",
-    "PageWorldMapLvDifficultyChange",
-    "pageWorldLevelChange",
-    "pageWorldMapLvDifficultyChange",
-    "pageHeroFavorabilityLevelUp",
-    "pagePlayerLevelUp",
-    "PageHomeLevelUp",
-    "pageSystemUnlock",
+    fixed_enemies_type = 50,
+    random_enemies_type = 51,
+    boss_spawner_id = 99013,
+    affix_boss_type = 53, -- EWorldObjectType.AffixBoss (未知气息·头目)
+    mythical_spawner_id = 99015,
+    mythical_kibo_objects = {[100] = 200940, [101] = 200281},
+    boss_enemy_type = 1,
+    camp_monster = 1,
+    camp_player = 2,
+    camp_neutral = 3,
+    camp_monster2 = 7,
+    camp_other_player = 8,
+    purple_card_quality = 3,
+    gold_card_quality = 4,
+    starshine_card_id = 1000091,
+    starshine_ball_type = 10,
+    catch_reject_none = 0,
+    catch_reject_hp_above = 4,
+    catch_reject_mythical_limit = 6,
+    aoi_oor_exclude = 3,
+    aoi_oor_disappear = 4,
+
+    scan_batch = 20,
+    max_probe_per_call = 8,
+    default_max_burst_hits = 12,
+    damage_text_limit = 20,
+    burst_time_budget = 0.032,
+    weaken_time_budget = 0.030,
+    preload_time_budget = 0.015,
+    flush_every_hits = 15,
+    recovery_batch_hits = 4,
+    nearby_inspect_cap = 8,
+    nearby_handle_cap = 48,
+    nearby_inspect_budget = 0.012,
+    pet_box_cache_ttl = 15,
+    catch_state_key = "__AzurLua_KogyokuCapture_KiboCatch",
+    diff_state_key = "__AzurLua_KogyokuCapture_WorldDiff",
+    diff_popup_pages = {
+        "PageWorldLevelChange",
+        "PageWorldMapLvDifficultyChange",
+        "pageWorldLevelChange",
+        "pageWorldMapLvDifficultyChange",
+        "pageHeroFavorabilityLevelUp",
+        "pagePlayerLevelUp",
+        "PageHomeLevelUp",
+        "pageSystemUnlock",
+    },
+    sys_type_arg = {"System.Type"},
 }
-local sys_type_arg = {"System.Type"}
+
+M.boss_approach_range = 8
+M.kill_burst_hits = 16
+M.kill_range = 50
+
+local U = {}
 
 local function find_class(scene, key, ns, name)
     local cached = scene[key]
@@ -84,30 +101,30 @@ local function run_game_lua(scene, source, name)
     local g = scene.g
     if not scene.collect_env then
         local manager = g.find("Lens.Gameplay.Managers", "LuaShitManager")
-        scene.collect_env = assert(g.get(g.invoke(manager, "get_PlayerManager", none), "luaEnv"))
+        scene.collect_env = assert(g.get(g.invoke(manager, "get_PlayerManager", CFG.none), "luaEnv"))
     end
-    local values = g.invoke(scene.collect_env, "DoString", script_args, source, name, nil)
-    return g.invoke(values, "GetValue", int_arg, 0), values
+    local values = g.invoke(scene.collect_env, "DoString", CFG.script_args, source, name, nil)
+    return g.invoke(values, "GetValue", CFG.int_arg, 0), values
 end
 
 local function read_elements(g, tde)
-    local ok_l, list = pcall(g.invoke, tde, "GetElement", none)
+    local ok_l, list = pcall(g.invoke, tde, "GetElement", CFG.none)
     if not ok_l or not list then return {} end
-    local count = g.invoke(list, "get_Count", none) or 0
+    local count = g.invoke(list, "get_Count", CFG.none) or 0
     local out = {}
     for i = 0, count - 1 do
-        out[#out + 1] = g.invoke(list, "get_Item", int_arg, i)
+        out[#out + 1] = g.invoke(list, "get_Item", CFG.int_arg, i)
     end
     return out
 end
 
-local function catchable_pet_id(g, tde)
-    if g.invoke(tde, "CanCatchPet", none) ~= true then return nil end
-    local pet_id = g.invoke(tde, "get_petId", none)
+function U.catchable_pet_id(g, tde)
+    if g.invoke(tde, "CanCatchPet", CFG.none) ~= true then return nil end
+    local pet_id = g.invoke(tde, "get_petId", CFG.none)
     if type(pet_id) == "number" and pet_id > 0 then return pet_id end
 end
 
-local function should_kill_info(einfo, options)
+function U.should_kill_info(einfo, options)
     if options.pet_ids and not options.pet_ids[einfo.pet_id] then return false end
     if einfo.is_boss then return options.kill_boss ~= false end
     return options.pet_ids ~= nil or targets.kibo_element_match(einfo.elements, options.elements)
@@ -115,10 +132,10 @@ end
 
 local function read_enemy_name(g, tde)
     if not tde then return nil end
-    local ok_ls, ls = pcall(g.invoke, tde, "get_name", none)
+    local ok_ls, ls = pcall(g.invoke, tde, "get_name", CFG.none)
     if ok_ls and ls then
         if type(ls) == "string" and ls ~= "" then return ls end
-        local ok_v, val = pcall(g.invoke, ls, "get_value", none)
+        local ok_v, val = pcall(g.invoke, ls, "get_value", CFG.none)
         if ok_v and type(val) == "string" and val ~= "" then return val end
         local s = tostring(ls)
         if s ~= "" and not s:find("LangString", 1, true) then return s end
@@ -139,18 +156,18 @@ local function get_enemy_info(scene, enemy_table, enemy_id)
     local cached = cache[enemy_id]
     if cached ~= nil then return cached or nil end
     local g = scene.g
-    local ok_e, tde = pcall(g.invoke, enemy_table, "GetData", int_arg, enemy_id)
+    local ok_e, tde = pcall(g.invoke, enemy_table, "GetData", CFG.int_arg, enemy_id)
     if not ok_e or not tde then
         -- Table rows can be unavailable during area streaming. Retry on the next inspection.
         return nil
     end
-    local et = g.invoke(tde, "get_enemyType", none) or 3
+    local et = g.invoke(tde, "get_enemyType", CFG.none) or 3
     -- 仅在 CanCatchPet 明确返回 boolean（且可抓时 petId > 0）时才缓存，避免冷启动流式加载瞬态空值永久投毒缓存。
-    local ok_cc, catchable = pcall(g.invoke, tde, "CanCatchPet", none)
+    local ok_cc, catchable = pcall(g.invoke, tde, "CanCatchPet", CFG.none)
     if not ok_cc or type(catchable) ~= "boolean" then return nil end
     local pet_id
     if catchable then
-        local ok_pid, pid = pcall(g.invoke, tde, "get_petId", none)
+        local ok_pid, pid = pcall(g.invoke, tde, "get_petId", CFG.none)
         if not ok_pid or type(pid) ~= "number" or not (pid > 0) then return nil end
         pet_id = pid
     end
@@ -158,12 +175,12 @@ local function get_enemy_info(scene, enemy_table, enemy_id)
         is_kibo = catchable,
         pet_id = pet_id,
         enemy_type = et,
-        is_boss = et == boss_enemy_type,
+        is_boss = et == CFG.boss_enemy_type,
         elements = read_elements(g, tde),
         name = read_enemy_name(g, tde)
     }
     if info.is_boss then
-        local ok_hp, threshold = pcall(g.invoke, tde, "get_catchHp", none)
+        local ok_hp, threshold = pcall(g.invoke, tde, "get_catchHp", CFG.none)
         if ok_hp and type(threshold) == "number" and threshold > 0 and threshold < 10000 then
             info.catch_ratio = threshold / 10000
         end
@@ -185,21 +202,21 @@ local function get_group_enemies(scene, group_table, group_id, affix)
     local cached = cache[key]
     if cached ~= nil then return cached or nil end
     local g = scene.g
-    local ok_gr, grow = pcall(g.invoke, group_table, "GetData", int_arg, group_id)
-    local elist = ok_gr and grow and g.invoke(grow, "GetEnemyList", none)
-    local ecnt = elist and g.invoke(elist, "get_Count", none) or 0
+    local ok_gr, grow = pcall(g.invoke, group_table, "GetData", CFG.int_arg, group_id)
+    local elist = ok_gr and grow and g.invoke(grow, "GetEnemyList", CFG.none)
+    local ecnt = elist and g.invoke(elist, "get_Count", CFG.none) or 0
     -- 表数据未就绪时切勿缓存 false，留待下次扫描重试。
     if ecnt <= 0 then return nil end
     local packs = affix and find_class(scene, "kibo_pack_table", "Azur.Gameplay.Table", "TDEnemyPackTable")
     local out, complete = {}, true
     for i = 0, ecnt - 1 do
-        local id = g.invoke(elist, "get_Item", int_arg, i)
+        local id = g.invoke(elist, "get_Item", CFG.int_arg, i)
         if type(id) ~= "number" or id <= 0 then
             id, complete = 0, false
         elseif affix then
-            local pack = packs and g.invoke(packs, "GetData", int_arg, id)
-            if not pack or g.invoke(pack, "get_id", none) ~= id then return nil end
-            id = g.invoke(pack, "get_enemyId", none)
+            local pack = packs and g.invoke(packs, "GetData", CFG.int_arg, id)
+            if not pack or g.invoke(pack, "get_id", CFG.none) ~= id then return nil end
+            id = g.invoke(pack, "get_enemyId", CFG.none)
             if not id or id <= 0 then return nil end
         end
         out[i + 1] = id
@@ -208,41 +225,41 @@ local function get_group_enemies(scene, group_table, group_id, affix)
     return out
 end
 
-local function is_mythical_group(map_id, wmid, spawner_id)
-    return (wmid ~= nil and wmid == mythical_kibo_objects[map_id]) or spawner_id == mythical_spawner_id
+function U.is_mythical_group(map_id, wmid, spawner_id)
+    return (wmid ~= nil and wmid == CFG.mythical_kibo_objects[map_id]) or spawner_id == CFG.mythical_spawner_id
 end
 
-local function resolve_monster(g, mem)
+function U.resolve_monster(g, mem)
     if not mem then return nil, nil end
-    local h = g.invoke(mem, "get_monsterEntity", none)
+    local h = g.invoke(mem, "get_monsterEntity", CFG.none)
     if not h then return nil, nil end
     if tostring(h) == "Lens.Gameplay.Modules.BigWorld.EntityHandle" then
-        if g.invoke(h, "IsValid", none) ~= true then return nil, nil end
-        return g.invoke(h, "get_entity", none), h
+        if g.invoke(h, "IsValid", CFG.none) ~= true then return nil, nil end
+        return g.invoke(h, "get_entity", CFG.none), h
     end
-    local ok_bh, bh = pcall(g.invoke, h, "get_BindHandle", none)
+    local ok_bh, bh = pcall(g.invoke, h, "get_BindHandle", CFG.none)
     return h, ok_bh and bh or nil
 end
 
-local function member_aoi_state(scene, mem)
+function U.member_aoi_state(scene, mem)
     local g = scene.g
-    local ok_sid, sid = pcall(g.invoke, mem, "get_AOIItemSID", none)
+    local ok_sid, sid = pcall(g.invoke, mem, "get_AOIItemSID", CFG.none)
     if not ok_sid or type(sid) ~= "number" or sid <= 0 then return "unknown" end
-    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", none)
-    if not ok_aoi or not aoi or g.invoke(aoi, "IsAOIPause", none) or g.get(aoi, "m_IsInLoading") then return "unknown" end
-    local ok_it, item = pcall(g.invoke, aoi, "GetAOIItem", int_arg, sid)
+    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", CFG.none)
+    if not ok_aoi or not aoi or g.invoke(aoi, "IsAOIPause", CFG.none) or g.get(aoi, "m_IsInLoading") then return "unknown" end
+    local ok_it, item = pcall(g.invoke, aoi, "GetAOIItem", CFG.int_arg, sid)
     if not ok_it or not item then return "unknown" end
     if g.get(item, "m_ExcludeFlag") == true or g.get(item, "m_IsBlockByCond") == true then return "excluded" end
     local ok_oor, oor = pcall(g.get, item, "m_OutOfRangeReason")
-    if ok_oor and (oor == aoi_oor_exclude or oor == aoi_oor_disappear) then return "excluded" end
-    local ok_fit, fit = pcall(g.invoke, item, "IsAppearCondFit", none)
+    if ok_oor and (oor == CFG.aoi_oor_exclude or oor == CFG.aoi_oor_disappear) then return "excluded" end
+    local ok_fit, fit = pcall(g.invoke, item, "IsAppearCondFit", CFG.none)
     if ok_fit and fit == false then return "excluded" end
     local ok_inr, in_range = pcall(g.get, item, "m_IsInRange")
     if ok_inr and in_range == false then return "out_of_range", item end
     return "in_range", item
 end
 
-local function valid_pos(g, pos)
+function U.valid_pos(g, pos)
     if not pos then return nil end
     local ok_x, x = pcall(g.get, pos, "x")
     local ok_y, y = pcall(g.get, pos, "y")
@@ -256,15 +273,15 @@ local function valid_pos(g, pos)
 end
 
 -- Chasing enemies can be far from the spawn slot reported by EnemyUnit.
-local function monster_position(g, data, mem)
-    local ok, pos = pcall(g.invoke, data, "GetPosition", none)
-    if ok and valid_pos(g, pos) then return pos end
+function U.monster_position(g, data, mem)
+    local ok, pos = pcall(g.invoke, data, "GetPosition", CFG.none)
+    if ok and U.valid_pos(g, pos) then return pos end
     if not mem then return nil end
-    ok, pos = pcall(g.invoke, mem, "GetPosition", none)
-    return ok and valid_pos(g, pos) or nil
+    ok, pos = pcall(g.invoke, mem, "GetPosition", CFG.none)
+    return ok and U.valid_pos(g, pos) or nil
 end
 
-local function in_kill_range(g, origin, x, y, z, radius)
+function U.in_kill_range(g, origin, x, y, z, radius)
     local dx, dy, dz = x - g.get(origin, "x"), y - g.get(origin, "y"), z - g.get(origin, "z")
     return dx * dx + dy * dy + dz * dz <= (radius or M.kill_range) ^ 2
 end
@@ -273,24 +290,24 @@ end
 function M.still_in_kill_range(scene, member)
     local g = scene.g
     local origin = world.player(scene)
-    local pos = monster_position(g, member.data, member.mem)
-    return origin and pos and in_kill_range(g, origin, g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z"))
+    local pos = U.monster_position(g, member.data, member.mem)
+    return origin and pos and U.in_kill_range(g, origin, g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z"))
 end
 
-local function world_map_missing_or_filtered(scene, id, skip_exist_check)
+function U.world_map_missing_or_filtered(scene, id, skip_exist_check)
     if not id then return false end
     local g = scene.g
-    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", none)
+    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", CFG.none)
     if ok_aoi and aoi then
-        local ok_p, paused = pcall(g.invoke, aoi, "IsAOIPause", none)
+        local ok_p, paused = pcall(g.invoke, aoi, "IsAOIPause", CFG.none)
         local ok_il, in_loading = pcall(g.get, aoi, "m_IsInLoading")
         if (ok_p and paused == true) or (ok_il and in_loading == true) then return false end
     end
-    local ok_m, manager = pcall(g.invoke, scene.world, "get_WorldMapMgr", none)
+    local ok_m, manager = pcall(g.invoke, scene.world, "get_WorldMapMgr", CFG.none)
     if not ok_m or not manager then return false end
     local ok_f, filtered = pcall(g.get, manager, "m_FilteredOutIds")
     if ok_f and filtered then
-        local ok_fc, is_filtered = pcall(g.invoke, filtered, "Contains", int_arg, id)
+        local ok_fc, is_filtered = pcall(g.invoke, filtered, "Contains", CFG.int_arg, id)
         if ok_fc and is_filtered == true then return true end
     end
     -- 冷启动尚未收到服务端 ObjectServerData 的远处点位尚未在 WorldMapMgr 中建档，
@@ -298,35 +315,35 @@ local function world_map_missing_or_filtered(scene, id, skip_exist_check)
     if skip_exist_check then return false end
     local ok_u, units = pcall(g.get, manager, "m_AllWorldMapUnits")
     local ok_bd, brief_dict = pcall(g.get, manager, "m_WorldMapId2BriefIdDict")
-    local u_cnt = ok_u and units and select(2, pcall(g.invoke, units, "get_Count", none))
-    local b_cnt = ok_bd and brief_dict and select(2, pcall(g.invoke, brief_dict, "get_Count", none))
+    local u_cnt = ok_u and units and select(2, pcall(g.invoke, units, "get_Count", CFG.none))
+    local b_cnt = ok_bd and brief_dict and select(2, pcall(g.invoke, brief_dict, "get_Count", CFG.none))
     if (type(u_cnt) == "number" and u_cnt > 0) or (type(b_cnt) == "number" and b_cnt > 0) then
-        local ok_ex, exists = pcall(g.invoke, manager, "IsWorldMapExist", int_arg, id)
+        local ok_ex, exists = pcall(g.invoke, manager, "IsWorldMapExist", CFG.int_arg, id)
         if ok_ex and exists == false then return true end
     end
     return false
 end
 
-local function read_exclude_ranges(scene)
+function U.read_exclude_ranges(scene)
     local ranges = {}
     local g = scene.g
-    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", none)
+    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", CFG.none)
     if not ok_aoi or not aoi then return ranges end
     local ok_qt, qt = pcall(g.get, aoi, "m_AOIQuadTree")
     if not ok_qt or not qt then return ranges end
     local ok_dict, dict = pcall(g.get, qt, "m_ExcludeRangeDict")
     if not ok_dict or not dict then return ranges end
-    local ok_keys, keys = pcall(g.invoke, dict, "get_Keys", none)
+    local ok_keys, keys = pcall(g.invoke, dict, "get_Keys", CFG.none)
     if not ok_keys or not keys then return ranges end
-    local ok_en, en = pcall(g.invoke, keys, "GetEnumerator", none)
+    local ok_en, en = pcall(g.invoke, keys, "GetEnumerator", CFG.none)
     if not ok_en or not en then return ranges end
     while true do
-        local ok_next, has_next = pcall(g.invoke, en, "MoveNext", none)
+        local ok_next, has_next = pcall(g.invoke, en, "MoveNext", CFG.none)
         if not ok_next or has_next ~= true then break end
-        local ok_k, key = pcall(g.invoke, en, "get_Current", none)
+        local ok_k, key = pcall(g.invoke, en, "get_Current", CFG.none)
         local ok_v, entry
         if ok_k and key ~= nil then
-            ok_v, entry = pcall(g.invoke, dict, "get_Item", int_arg, key)
+            ok_v, entry = pcall(g.invoke, dict, "get_Item", CFG.int_arg, key)
         end
         if ok_v and entry then
             local ok_et, ex_type = pcall(g.get, entry, "excludeType")
@@ -363,7 +380,7 @@ local function read_exclude_ranges(scene)
     return ranges
 end
 
-local function point_in_exclude_ranges(ranges, x, y, z)
+function U.point_in_exclude_ranges(ranges, x, y, z)
     if not ranges then return false end
     for i = 1, #ranges do
         local r = ranges[i]
@@ -385,14 +402,14 @@ local function get_worldmap_row(scene, worldmap_table, wmid)
     local cached = cache[wmid]
     if cached ~= nil then return cached or nil end
     local g = scene.g
-    local row = g.invoke(worldmap_table, "GetDataNullable", two_ints, wmid, scene.map_id)
+    local row = g.invoke(worldmap_table, "GetDataNullable", CFG.two_ints, wmid, scene.map_id)
     if not row then return nil end
-    local ok_area, area = pcall(g.invoke, row, "get_AreaId", none)
-    local ok_exp, expand_id = pcall(g.invoke, row, "get_expandId", none)
-    local ok_pos, rpos = pcall(g.invoke, row, "get_Position", none)
-    rpos = ok_pos and valid_pos(g, rpos) or nil
+    local ok_area, area = pcall(g.invoke, row, "get_AreaId", CFG.none)
+    local ok_exp, expand_id = pcall(g.invoke, row, "get_expandId", CFG.none)
+    local ok_pos, rpos = pcall(g.invoke, row, "get_Position", CFG.none)
+    rpos = ok_pos and U.valid_pos(g, rpos) or nil
     local info = {
-        spawner_id = g.invoke(row, "get_spawnerId", none),
+        spawner_id = g.invoke(row, "get_spawnerId", CFG.none),
         area_id = (ok_area and type(area) == "number") and area or nil,
         expand_id = ok_exp and expand_id or nil,
         pos = rpos and {x = g.get(rpos, "x"), y = g.get(rpos, "y"), z = g.get(rpos, "z")} or false
@@ -404,13 +421,13 @@ local function get_worldmap_row(scene, worldmap_table, wmid)
     return info
 end
 
-local function resolve_group_position(scene, service, record, row_info, wmid, unit)
+function U.resolve_group_position(scene, service, record, row_info, wmid, unit)
     local g = scene.g
     unit = unit or world.map_unit(scene, wmid)
     if unit then
-        local ok_grp, grp = pcall(g.invoke, unit, "get_Group", none)
+        local ok_grp, grp = pcall(g.invoke, unit, "get_Group", CFG.none)
         local mlist = ok_grp and grp and g.get(grp, "m_EnemyUnitList")
-        local cnt = mlist and g.invoke(mlist, "get_Count", none) or 0
+        local cnt = mlist and g.invoke(mlist, "get_Count", CFG.none) or 0
         local ppos = world.player(scene)
         local px, py, pz
         if ppos then
@@ -418,13 +435,13 @@ local function resolve_group_position(scene, service, record, row_info, wmid, un
         end
         local best_x, best_y, best_z, best_d2
         for i = 0, cnt - 1 do
-            local mem = g.invoke(mlist, "get_Item", int_arg, i)
-            if mem and g.invoke(mem, "IsAlive", none) == true then
-                local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", none)
+            local mem = g.invoke(mlist, "get_Item", CFG.int_arg, i)
+            if mem and g.invoke(mem, "IsAlive", CFG.none) == true then
+                local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", CFG.none)
                 local ok_rm, removing = pcall(g.get, mem, "m_IsRemoving")
                 if not (ok_ds and dead_sync == true) and not (ok_rm and removing == true) then
-                    local ok_p, pos = pcall(g.invoke, mem, "GetPosition", none)
-                    pos = ok_p and valid_pos(g, pos) or nil
+                    local ok_p, pos = pcall(g.invoke, mem, "GetPosition", CFG.none)
+                    pos = ok_p and U.valid_pos(g, pos) or nil
                     if pos then
                         local mx, my, mz = g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z")
                         if not px then return mx, my, mz end
@@ -440,13 +457,13 @@ local function resolve_group_position(scene, service, record, row_info, wmid, un
         if best_x then return best_x, best_y, best_z end
     end
     -- Note: GetDynamicData(wmid).pos is frequently (0,0,0) for unloaded enemy groups; valid_pos rejects (0,0,0)/NaN.
-    local ok_dyn, dyn = pcall(g.invoke, service, "GetDynamicData", int_arg, wmid)
+    local ok_dyn, dyn = pcall(g.invoke, service, "GetDynamicData", CFG.int_arg, wmid)
     if ok_dyn and dyn and g.get(dyn, "mapId") == scene.map_id then
-        local pos = valid_pos(g, g.get(dyn, "pos"))
+        local pos = U.valid_pos(g, g.get(dyn, "pos"))
         if pos then return g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z") end
     end
     if record and g.get(record, "hasBornPositionSet") == true then
-        local pos = valid_pos(g, g.get(record, "bornPosition"))
+        local pos = U.valid_pos(g, g.get(record, "bornPosition"))
         if pos then return g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z") end
     end
     if row_info and row_info.pos then
@@ -455,9 +472,9 @@ local function resolve_group_position(scene, service, record, row_info, wmid, un
 end
 
 local function append_ids(g, ids, out, seen)
-    local cnt = ids and g.invoke(ids, "get_Count", none) or 0
+    local cnt = ids and g.invoke(ids, "get_Count", CFG.none) or 0
     for i = 0, cnt - 1 do
-        local id = g.invoke(ids, "get_Item", int_arg, i)
+        local id = g.invoke(ids, "get_Item", CFG.int_arg, i)
         if type(id) == "number" and id > 0 and not seen[id] then
             seen[id] = true
             out[#out + 1] = id
@@ -470,13 +487,13 @@ end
 local function append_affix_bosses(g, service, out, seen)
     local server = g.get(service, "m_Server")
     if not server then return end
-    local ids = g.invoke(server, "GetDynamicObjectsIdByType", obj_type_arg, affix_boss_type)
+    local ids = g.invoke(server, "GetDynamicObjectsIdByType", CFG.obj_type_arg, CFG.affix_boss_type)
     append_ids(g, ids, out, seen)
 end
 
-local function affix_group_id(scene, service, id)
+function U.affix_group_id(scene, service, id)
     local g = scene.g
-    local data = g.invoke(service, "GetDynamicData", int_arg, id)
+    local data = g.invoke(service, "GetDynamicData", CFG.int_arg, id)
     if data and g.get(data, "worldMapId") == id and g.get(data, "mapId") == scene.map_id then
         return g.get(data, "expandId")
     end
@@ -484,12 +501,12 @@ end
 
 function M.begin_scan(scene)
     local g = scene.g
-    local service = g.get(g.invoke(scene.world, "get_service", none), "map")
+    local service = g.get(g.invoke(scene.world, "get_service", CFG.none), "map")
     if not service or g.get(service, "m_ScenePrepared") ~= true then return false end
     local ids, seen = {}, {}
-    append_ids(g, g.invoke(service, "GetObjectsIdByType", obj_type_arg, fixed_enemies_type), ids, seen)
+    append_ids(g, g.invoke(service, "GetObjectsIdByType", CFG.obj_type_arg, CFG.fixed_enemies_type), ids, seen)
     local fixed_count = #ids
-    append_ids(g, g.invoke(service, "GetObjectsIdByType", obj_type_arg, random_enemies_type), ids, seen)
+    append_ids(g, g.invoke(service, "GetObjectsIdByType", CFG.obj_type_arg, CFG.random_enemies_type), ids, seen)
     local static_count = #ids
     append_affix_bosses(g, service, ids, seen)
     scene.kibo_scan = {
@@ -497,7 +514,7 @@ function M.begin_scan(scene)
         worldmap_table = find_class(scene, "worldmap_table", "Azur.Gameplay.Table", "TDWorldmapTable"),
         group_table = find_class(scene, "kibo_group_table", "Azur.Gameplay.Table", "TDWorldEnemyGroupTable"),
         enemy_table = find_class(scene, "kibo_enemy_table", "Azur.Gameplay.Table", "TDEnemyTable"),
-        exclude_ranges = read_exclude_ranges(scene),
+        exclude_ranges = U.read_exclude_ranges(scene),
         ids = ids,
         id_set = seen,
         fixed_count = fixed_count,
@@ -520,28 +537,28 @@ end
 local function scan_map_unit(scene, scan, wmid)
     local g = scene.g
     if scan.unit_dict == nil then
-        local ok_m, manager = pcall(g.invoke, scene.world, "get_WorldMapMgr", none)
+        local ok_m, manager = pcall(g.invoke, scene.world, "get_WorldMapMgr", CFG.none)
         local ok_u, dict = false, nil
         if ok_m and manager then ok_u, dict = pcall(g.get, manager, "m_AllWorldMapUnits") end
         scan.unit_dict = (ok_u and dict) or false
     end
     local units = scan.unit_dict
     if not units then return nil end
-    local ok_h, has = pcall(g.invoke, units, "ContainsKey", int_arg, wmid)
+    local ok_h, has = pcall(g.invoke, units, "ContainsKey", CFG.int_arg, wmid)
     if not ok_h or has ~= true then return nil end
-    local ok_g, unit = pcall(g.invoke, units, "get_Item", int_arg, wmid)
+    local ok_g, unit = pcall(g.invoke, units, "get_Item", CFG.int_arg, wmid)
     if not ok_g or not unit then return nil end
-    local ok_d, disposed = pcall(g.invoke, unit, "IsDispose", none)
+    local ok_d, disposed = pcall(g.invoke, unit, "IsDispose", CFG.none)
     return (not ok_d or disposed ~= true) and unit or nil
 end
 
-local function unit_has_special_hint(g, unit)
+function U.unit_has_special_hint(g, unit)
     local ok_us, us = pcall(g.get, unit, "m_SyncData")
     if ok_us and us then
-        local ok_st, st = pcall(g.invoke, us, "get_SpecialType", none)
+        local ok_st, st = pcall(g.invoke, us, "get_SpecialType", CFG.none)
         if ok_st and type(st) == "number" and st >= 1 and st <= 5 then return true end
     end
-    local ok_grp, grp = pcall(g.invoke, unit, "get_Group", none)
+    local ok_grp, grp = pcall(g.invoke, unit, "get_Group", CFG.none)
     if ok_grp and grp then
         local ok_gst, gst = pcall(g.get, grp, "m_SpecialTypeParam")
         if ok_gst and type(gst) == "number" and gst >= 1 and gst <= 5 then return true end
@@ -549,7 +566,7 @@ local function unit_has_special_hint(g, unit)
     return false
 end
 
-local function read_unit_enemy_sync(g, unit)
+function U.read_unit_enemy_sync(g, unit)
     if not unit then return nil, nil, false, nil, nil end
     local ok_us, us = pcall(g.get, unit, "m_SyncData")
     if not ok_us or not us then return nil, nil, false, nil, nil end
@@ -558,8 +575,8 @@ local function read_unit_enemy_sync(g, unit)
     if not is_random and us_class ~= "Azur.Gameplay.World.Service.Map.EnemyGroupSync" then
         return nil, nil, false, nil, nil
     end
-    local ok_v, uvis = pcall(g.invoke, us, "get_VisibleEnemies", none)
-    local ucnt = (ok_v and uvis) and g.invoke(uvis, "get_Count", none) or nil
+    local ok_v, uvis = pcall(g.invoke, us, "get_VisibleEnemies", CFG.none)
+    local ucnt = (ok_v and uvis) and g.invoke(uvis, "get_Count", CFG.none) or nil
     if type(ucnt) ~= "number" then return nil, nil, false, nil, nil end
     return us, us_class, is_random, uvis, ucnt
 end
@@ -573,7 +590,7 @@ end
 local function evaluate_group_record(scene, scan, wmid, options, affix)
     local g = scene.g
     local service = scan.service
-    if is_mythical_group(scene.map_id, wmid, nil) then return end
+    if U.is_mythical_group(scene.map_id, wmid, nil) then return end
     -- checked: the group state is known, so a stale Special Kibo marker for it can be dropped.
     local function absent()
         scan.checked[wmid] = true
@@ -581,9 +598,9 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
             pcall(world.observe_caught_special, scene, wmid, nil, nil, nil)
         end
     end
-    if g.invoke(service, "IsObjectActive", int_arg, wmid) ~= true then bump_drop(scan, "inactive"); return absent() end
-    if g.invoke(service, "IsObjectComplete", int_arg, wmid) ~= false then bump_drop(scan, "complete"); return absent() end
-    local record = g.invoke(service, "GetServerData", int_arg, wmid)
+    if g.invoke(service, "IsObjectActive", CFG.int_arg, wmid) ~= true then bump_drop(scan, "inactive"); return absent() end
+    if g.invoke(service, "IsObjectComplete", CFG.int_arg, wmid) ~= false then bump_drop(scan, "complete"); return absent() end
+    local record = g.invoke(service, "GetServerData", CFG.int_arg, wmid)
     local sync, sync_class, is_random, visible, vis_cnt
     local no_server_data = false
     local pre_unit = nil
@@ -601,8 +618,8 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
                 bump_drop(scan, "sync_cls")
                 return absent()
             end
-            visible = g.invoke(sync, "get_VisibleEnemies", none)
-            vis_cnt = visible and g.invoke(visible, "get_Count", none) or 0
+            visible = g.invoke(sync, "get_VisibleEnemies", CFG.none)
+            vis_cnt = visible and g.invoke(visible, "get_Count", CFG.none) or 0
             if vis_cnt <= 0 then bump_drop(scan, "vis0"); return absent() end
             scan.active_count = (scan.active_count or 0) + 1
         else
@@ -610,7 +627,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
             -- 避免眼皮底下的活怪因 _syncData 延迟或为空而被漏判。
             pre_unit = scan_map_unit(scene, scan, wmid)
             if pre_unit then
-                local us, ucls, urand, uvis, ucnt = read_unit_enemy_sync(g, pre_unit)
+                local us, ucls, urand, uvis, ucnt = U.read_unit_enemy_sync(g, pre_unit)
                 if us then
                     if ucnt <= 0 then bump_drop(scan, "uvis0"); return absent() end
                     sync, sync_class, is_random, visible, vis_cnt = us, ucls, urand, uvis, ucnt
@@ -621,7 +638,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
     else
         pre_unit = scan_map_unit(scene, scan, wmid)
         if pre_unit then
-            local us, ucls, urand, uvis, ucnt = read_unit_enemy_sync(g, pre_unit)
+            local us, ucls, urand, uvis, ucnt = U.read_unit_enemy_sync(g, pre_unit)
             if us then
                 if ucnt <= 0 then bump_drop(scan, "uvis0"); return absent() end
                 sync, sync_class, is_random, visible, vis_cnt = us, ucls, urand, uvis, ucnt
@@ -632,22 +649,22 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
 
     local row_info = not affix and get_worldmap_row(scene, scan.worldmap_table, wmid)
     local spawner_id = row_info and row_info.spawner_id
-    if is_mythical_group(scene.map_id, wmid, spawner_id) then return end
+    if U.is_mythical_group(scene.map_id, wmid, spawner_id) then return end
     if row_info and row_info.area_id ~= nil and row_info.area_id < 0 then bump_drop(scan, "area_neg"); return end
 
     if not sync then
         -- 进图冷启动时服务端仅同步角色周边区块的 ObjectServerData，远处静态固定点位 record 为 nil。
         -- 仅放行真正无 ObjectServerData（或本地 unit 已加载）的静态固定普通点位（排除随机组 99012 与 Boss），避免冷启动死锁。
-        if (record and not pre_unit) or affix or not row_info or spawner_id == 99012 or spawner_id == boss_spawner_id then
+        if (record and not pre_unit) or affix or not row_info or spawner_id == 99012 or spawner_id == CFG.boss_spawner_id then
             if record and not pre_unit then bump_drop(scan, "rec_nosync")
             elseif not affix and not row_info then bump_drop(scan, "no_row")
             elseif spawner_id == 99012 then bump_drop(scan, "rand_nosync")
-            elseif spawner_id == boss_spawner_id then bump_drop(scan, "boss_nosync") end
+            elseif spawner_id == CFG.boss_spawner_id then bump_drop(scan, "boss_nosync") end
             return
         end
-        local ok_cs, cstate = pcall(g.invoke, service, "GetObjectCompleteState", int_arg, wmid)
+        local ok_cs, cstate = pcall(g.invoke, service, "GetObjectCompleteState", CFG.int_arg, wmid)
         if ok_cs and cstate == 2 then bump_drop(scan, "cstate2"); return absent() end
-        local ok_nc, need_create = pcall(g.invoke, service, "IsObjectNeedCreate", int_arg, wmid)
+        local ok_nc, need_create = pcall(g.invoke, service, "IsObjectNeedCreate", CFG.int_arg, wmid)
         if ok_nc and need_create == false then bump_drop(scan, "no_create"); return absent() end
         no_server_data = true
         scan.unconfirmed_count = (scan.unconfirmed_count or 0) + 1
@@ -656,9 +673,9 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
     local group_id
     if affix then
         if is_random then return end
-        group_id = affix_group_id(scene, service, wmid)
+        group_id = U.affix_group_id(scene, service, wmid)
     elseif is_random then
-        group_id = g.invoke(sync, "RandomEnemyGroupId", none)
+        group_id = g.invoke(sync, "RandomEnemyGroupId", CFG.none)
     elseif row_info then
         group_id = row_info.expand_id
     end
@@ -668,8 +685,8 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
     local ecnt = enemy_ids and #enemy_ids or 0
     if ecnt <= 0 then bump_drop(scan, "no_en"); return end
 
-    local sync_st = sync and (g.invoke(sync, "get_SpecialType", none) or 0) or 0
-    local sync_si = sync and (g.invoke(sync, "get_SpecialIndex", none) or -1) or -1
+    local sync_st = sync and (g.invoke(sync, "get_SpecialType", CFG.none) or 0) or 0
+    local sync_si = sync and (g.invoke(sync, "get_SpecialIndex", CFG.none) or -1) or -1
     local has_catch, catch_boss = false, false
     local kill_count, boss_kill_count = 0, 0
     local wanted_slots = {}
@@ -677,7 +694,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
 
     local slot_count = sync and vis_cnt or ecnt
     for j = 0, slot_count - 1 do
-        local slot = sync and g.invoke(visible, "get_Item", int_arg, j) or j
+        local slot = sync and g.invoke(visible, "get_Item", CFG.int_arg, j) or j
         if type(slot) == "number" and slot >= 0 and slot < ecnt then
             local enemy_id = enemy_ids[slot + 1]
             local einfo = get_enemy_info(scene, scan.enemy_table, enemy_id)
@@ -700,7 +717,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
                     wanted_slots[slot] = true
                     has_catch = true
                     if slot_boss then catch_boss = true end
-                elseif action == "kill" and should_kill_info(einfo, options) then
+                elseif action == "kill" and U.should_kill_info(einfo, options) then
                     wanted_slots[slot] = true
                     kill_count = kill_count + 1
                     if slot_boss then boss_kill_count = boss_kill_count + 1 end
@@ -708,14 +725,14 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
             end
         end
     end
-    if world_map_missing_or_filtered(scene, wmid, no_server_data) then
+    if U.world_map_missing_or_filtered(scene, wmid, no_server_data) then
         if kill_count > 0 or has_catch then bump_drop(scan, "wm_filt") end
         return
     end
     local unit = pre_unit or scan_map_unit(scene, scan, wmid)
     local synced_slot = (sync_st >= 1 and sync_st <= 5) and sync_si or nil
     local live_wanted, live_special, wanted_dead, wanted_caught, wanted_eid
-    if unit and world.inspect_special_unit and (group_specials or synced_slot ~= nil or unit_has_special_hint(g, unit)) then
+    if unit and world.inspect_special_unit and (group_specials or synced_slot ~= nil or U.unit_has_special_hint(g, unit)) then
         local ok_l, w, ls, wd, wc, we = pcall(world.inspect_special_unit, scene, wmid, synced_slot, visible, unit, scan)
         if ok_l then live_wanted, live_special, wanted_dead, wanted_caught, wanted_eid = w, ls, wd, wc, we end
         if wanted_dead and wanted_caught and world.note_special_caught then
@@ -771,7 +788,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
                 else
                     if not group_pos_done then
                         group_pos_done = true
-                        gx, gy, gz = resolve_group_position(scene, service, record, row_info, wmid, unit)
+                        gx, gy, gz = U.resolve_group_position(scene, service, record, row_info, wmid, unit)
                     end
                     mx, my, mz = gx, gy, gz
                 end
@@ -791,25 +808,25 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
     if unit then
         local ok_gb, blocked = pcall(g.get, unit, "m_IsAOICreationBlockedByGroup")
         if ok_gb and blocked == true then bump_drop(scan, "unit_blk"); return end
-        local ok_grp, grp = pcall(g.invoke, unit, "get_Group", none)
+        local ok_grp, grp = pcall(g.invoke, unit, "get_Group", CFG.none)
         local mlist = ok_grp and grp and g.get(grp, "m_EnemyUnitList")
-        local mcnt = mlist and g.invoke(mlist, "get_Count", none) or 0
+        local mcnt = mlist and g.invoke(mlist, "get_Count", CFG.none) or 0
         if mcnt > 0 then
             local any_alive, seen_slots = false, {}
             for i = 0, mcnt - 1 do
-                local mem = g.invoke(mlist, "get_Item", int_arg, i)
+                local mem = g.invoke(mlist, "get_Item", CFG.int_arg, i)
                 if mem then
-                    local slot = g.invoke(mem, "get_ObjIndex", none)
+                    local slot = g.invoke(mem, "get_ObjIndex", CFG.none)
                     if slot ~= nil then seen_slots[slot] = true end
-                    local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", none)
+                    local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", CFG.none)
                     local ok_rm, removing = pcall(g.get, mem, "m_IsRemoving")
                     if not (ok_ds and dead_sync == true) and not (ok_rm and removing == true)
-                        and (wanted_slots[slot] or g.invoke(mem, "IsAlive", none) == true) then
-                        local ment = resolve_monster(g, mem)
+                        and (wanted_slots[slot] or g.invoke(mem, "IsAlive", CFG.none) == true) then
+                        local ment = U.resolve_monster(g, mem)
                         if ment then
                             any_alive = true
                             has_loaded_entity = true
-                        elseif member_aoi_state(scene, mem) ~= "excluded" then
+                        elseif U.member_aoi_state(scene, mem) ~= "excluded" then
                             any_alive = true
                         end
                     end
@@ -825,10 +842,10 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
         end
     end
 
-    local x, y, z = resolve_group_position(scene, service, record, row_info, wmid, unit)
+    local x, y, z = U.resolve_group_position(scene, service, record, row_info, wmid, unit)
     if not x then bump_drop(scan, "no_pos"); return end
     if not has_catch and not is_boss and not has_loaded_entity
-        and point_in_exclude_ranges(scan.exclude_ranges, x, y, z) then
+        and U.point_in_exclude_ranges(scan.exclude_ranges, x, y, z) then
         bump_drop(scan, "excl_rng")
         return
     end
@@ -860,7 +877,7 @@ local function maybe_track_series_id(scene, scan, id, options)
     end
     local g = scene.g
     local row = get_worldmap_row(scene, scan.worldmap_table, id)
-    if not row or not row.spawner_id or is_mythical_group(scene.map_id, id, row.spawner_id) then return end
+    if not row or not row.spawner_id or U.is_mythical_group(scene.map_id, id, row.spawner_id) then return end
     if row.area_id and row.area_id < 0 then return end
     local group_id = row.expand_id
     if not group_id or group_id <= 0 then return end
@@ -868,7 +885,7 @@ local function maybe_track_series_id(scene, scan, id, options)
     if not enemy_ids then return end
     for _, eid in ipairs(enemy_ids) do
         local info = get_enemy_info(scene, scan.enemy_table, eid)
-        if info and info.is_kibo and should_kill_info(info, options) then
+        if info and info.is_kibo and U.should_kill_info(info, options) then
             scan.series_ids[#scan.series_ids + 1] = id
             return
         end
@@ -879,7 +896,7 @@ function M.scan_step(scene, options)
     local scan = scene.kibo_scan
     if not scan then return nil end
     local ids = scan.ids
-    local limit = math.min(scan.index + scan_batch - 1, #ids)
+    local limit = math.min(scan.index + CFG.scan_batch - 1, #ids)
     for i = scan.index, limit do
         if scene.frame and scene.frame.expired() then
             scan.index = i
@@ -896,7 +913,7 @@ function M.scan_step(scene, options)
         if options.kill_boss and not affix then
             local entry = scan.matches[id]
             local row = i <= scan.fixed_count and get_worldmap_row(scene, scan.worldmap_table, id)
-            if (entry and entry.is_boss) or (row and row.spawner_id == boss_spawner_id) then
+            if (entry and entry.is_boss) or (row and row.spawner_id == CFG.boss_spawner_id) then
                 scan.boss_ids[#scan.boss_ids + 1] = id
             end
         end
@@ -940,13 +957,13 @@ function M.refresh_series(scene, options, clock)
     if not watch or map_watch.map_id ~= scene.map_id or not options or not options.pet_ids
         or clock < (watch.next_check or 0) or not scene.kibo_targets then return end
     local g = scene.g
-    local root = g.invoke(scene.world, "get_service", none)
+    local root = g.invoke(scene.world, "get_service", CFG.none)
     local service = root and g.get(root, "map")
     if not service or g.get(service, "m_ScenePrepared") ~= true then return end
     local scan = {
         service = service, worldmap_table = scene.worldmap_table,
         group_table = scene.kibo_group_table, enemy_table = scene.kibo_enemy_table,
-        exclude_ranges = read_exclude_ranges(scene),
+        exclude_ranges = U.read_exclude_ranges(scene),
         matches = {}, checked = {}, specials = {}, marker_specials = {}, drops = {}
     }
     local limit = math.min(watch.index + 3, #watch.ids)
@@ -975,16 +992,16 @@ function M.has_remote_series_ready(scene, map_id, options)
     if not scene or not scene.g or not map_id or not options then return false end
     local ok, found = pcall(function()
         local g = scene.g
-        local root = g.invoke(scene.world, "get_service", none)
+        local root = g.invoke(scene.world, "get_service", CFG.none)
         local service = root and g.get(root, "map")
         local maps = service and g.get(service, "m_RemoteServerDataCache")
-        if not maps or g.invoke(maps, "ContainsKey", int_arg, map_id) ~= true then return false end
-        local groups = g.invoke(maps, "get_Item", int_arg, map_id)
+        if not maps or g.invoke(maps, "ContainsKey", CFG.int_arg, map_id) ~= true then return false end
+        local groups = g.invoke(maps, "get_Item", CFG.int_arg, map_id)
         if not groups then return false end
-        local cnt = g.invoke(groups, "get_Count", none)
+        local cnt = g.invoke(groups, "get_Count", CFG.none)
         if type(cnt) ~= "number" or cnt <= 0 then return false end
-        local vals = g.invoke(groups, "get_Values", none)
-        local enum = vals and g.invoke(vals, "GetEnumerator", none)
+        local vals = g.invoke(groups, "get_Values", CFG.none)
+        local enum = vals and g.invoke(vals, "GetEnumerator", CFG.none)
         if not enum then return false end
         local remote = {g = g, map_id = map_id}
         local wm_tbl = find_class(remote, "worldmap_table", "Azur.Gameplay.Table", "TDWorldmapTable")
@@ -992,10 +1009,10 @@ function M.has_remote_series_ready(scene, map_id, options)
         local en_tbl = find_class(remote, "kibo_enemy_table", "Azur.Gameplay.Table", "TDEnemyTable")
         if not (wm_tbl and grp_tbl and en_tbl) then return false end
         local checked = 0
-        while checked < 256 and g.invoke(enum, "MoveNext", none) == true do
+        while checked < 256 and g.invoke(enum, "MoveNext", CFG.none) == true do
             checked = checked + 1
             if scene.frame and scene.frame.expired() then break end
-            local record = g.invoke(enum, "get_Current", none)
+            local record = g.invoke(enum, "get_Current", CFG.none)
             if record and g.get(record, "mapId") == map_id
                 and g.get(record, "complete") == false and g.get(record, "active") == true then
                 local id = g.get(record, "objectId")
@@ -1003,24 +1020,24 @@ function M.has_remote_series_ready(scene, map_id, options)
                 local sc = sync and tostring(sync)
                 local is_rand = sc == "Azur.Gameplay.World.Service.Map.RandomEnemyGroupSync"
                 if id and (is_rand or sc == "Azur.Gameplay.World.Service.Map.EnemyGroupSync") then
-                    local vis = g.invoke(sync, "get_VisibleEnemies", none)
-                    local vcnt = vis and g.invoke(vis, "get_Count", none)
+                    local vis = g.invoke(sync, "get_VisibleEnemies", CFG.none)
+                    local vcnt = vis and g.invoke(vis, "get_Count", CFG.none)
                     if type(vcnt) == "number" and vcnt > 0 then
                         local row = get_worldmap_row(remote, wm_tbl, id)
-                        if row and row.spawner_id and not is_mythical_group(map_id, id, row.spawner_id)
+                        if row and row.spawner_id and not U.is_mythical_group(map_id, id, row.spawner_id)
                             and not (row.area_id and row.area_id < 0)
                             and not (row.spawner_id == 99012 and not is_rand) then
-                            local gid = is_rand and g.invoke(sync, "RandomEnemyGroupId", none) or row.expand_id
+                            local gid = is_rand and g.invoke(sync, "RandomEnemyGroupId", CFG.none) or row.expand_id
                             local ids = get_group_enemies(remote, grp_tbl, gid, false)
                             if ids and vcnt <= #ids then
-                                local st = g.invoke(sync, "get_SpecialType", none) or 0
-                                local si = g.invoke(sync, "get_SpecialIndex", none) or -1
+                                local st = g.invoke(sync, "get_SpecialType", CFG.none) or 0
+                                local si = g.invoke(sync, "get_SpecialIndex", CFG.none) or -1
                                 for i = 0, vcnt - 1 do
-                                    local slot = g.invoke(vis, "get_Item", int_arg, i)
+                                    local slot = g.invoke(vis, "get_Item", CFG.int_arg, i)
                                     local einfo = slot and get_enemy_info(remote, en_tbl, ids[slot + 1])
                                     if einfo and einfo.is_kibo then
                                         local act = targets.kibo_special_action(slot == si and st or 0, options.keep_flash)
-                                        if act == "catch" or (act == "kill" and should_kill_info(einfo, options)) then
+                                        if act == "catch" or (act == "kill" and U.should_kill_info(einfo, options)) then
                                             return true
                                         end
                                     end
@@ -1043,7 +1060,7 @@ function M.refresh_bosses(scene, options, clock)
     if not options.kill_boss or not watch or watch.map_id ~= scene.map_id
         or clock < (watch.next_check or 0) or not scene.kibo_targets then return end
     local g = scene.g
-    local root = g.invoke(scene.world, "get_service", none)
+    local root = g.invoke(scene.world, "get_service", CFG.none)
     local service = root and g.get(root, "map")
     if not service or g.get(service, "m_ScenePrepared") ~= true then return end
     if watch.index == 1 then
@@ -1075,7 +1092,7 @@ function M.refresh_bosses(scene, options, clock)
     end
 end
 
-local function effective_special_type(st1, st2, st3, keep_flash)
+function U.effective_special_type(st1, st2, st3, keep_flash)
     -- If ANY source reports a catchable special (Color / FlashAndColor / Colorful / FlashAndColorful),
     -- never allow it to be downgraded to killable.
     for _, st in ipairs({st1, st2, st3}) do
@@ -1088,20 +1105,20 @@ local function effective_special_type(st1, st2, st3, keep_flash)
     return best, targets.kibo_special_action(best, keep_flash)
 end
 
-local function group_aoi_excluded(scene, unit)
+function U.group_aoi_excluded(scene, unit)
     if not unit then return false end
     local g = scene.g
     local ok_gb, blocked = pcall(g.get, unit, "m_IsAOICreationBlockedByGroup")
     if ok_gb and blocked == true then return true end
     local ok_cid, cid = pcall(g.get, unit, "m_DefaultAOIContainerId")
     if not ok_cid or type(cid) ~= "number" or cid <= 0 then return false end
-    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", none)
-    if not ok_aoi or not aoi or g.invoke(aoi, "IsAOIPause", none) or g.get(aoi, "m_IsInLoading") then return false end
-    local ok_it, item = pcall(g.invoke, aoi, "GetAOIItem", int_arg, cid)
+    local ok_aoi, aoi = pcall(g.invoke, scene.world, "get_AOI", CFG.none)
+    if not ok_aoi or not aoi or g.invoke(aoi, "IsAOIPause", CFG.none) or g.get(aoi, "m_IsInLoading") then return false end
+    local ok_it, item = pcall(g.invoke, aoi, "GetAOIItem", CFG.int_arg, cid)
     if not ok_it or not item then return false end
     if g.get(item, "m_ExcludeFlag") == true or g.get(item, "m_IsBlockByCond") == true then return true end
     local ok_oor, oor = pcall(g.get, item, "m_OutOfRangeReason")
-    if ok_oor and (oor == aoi_oor_exclude or oor == aoi_oor_disappear) then return true end
+    if ok_oor and (oor == CFG.aoi_oor_exclude or oor == CFG.aoi_oor_disappear) then return true end
     return false
 end
 
@@ -1112,7 +1129,7 @@ local function member_eligible_by_cfg(scene, enemy_table, cfg_id, slot_st, optio
     local is_boss = einfo.is_boss
     local action = targets.kibo_special_action(slot_st, options.keep_flash)
     if action == "catch" then return "catch", is_boss end
-    if action == "kill" and should_kill_info(einfo, options) then
+    if action == "kill" and U.should_kill_info(einfo, options) then
         return "kill", is_boss
     end
     return nil
@@ -1121,7 +1138,7 @@ end
 function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destination)
     if world.map_id(scene) ~= scene.map_id then return "map_changed" end
     local g = scene.g
-    local root = g.invoke(scene.world, "get_service", none)
+    local root = g.invoke(scene.world, "get_service", CFG.none)
     local service = root and g.get(root, "map")
     if not service then return "loading", {load_stage = 0} end
     local function mark_completed(server_complete)
@@ -1129,18 +1146,18 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
         if world.clear_special_marker then pcall(world.clear_special_marker, scene, wmid) end
         return "completed", server_complete and {server_complete = true} or nil
     end
-    local active = g.invoke(service, "IsObjectActive", int_arg, wmid)
-    local complete = g.invoke(service, "IsObjectComplete", int_arg, wmid)
+    local active = g.invoke(service, "IsObjectActive", CFG.int_arg, wmid)
+    local complete = g.invoke(service, "IsObjectComplete", CFG.int_arg, wmid)
     if active == false or complete == true then
         return mark_completed(complete == true)
     end
     local target = scene.kibo_targets and scene.kibo_targets[wmid]
     local affix_id = (target and target.affix_group_id) or (destination and destination.affix_group_id)
-    if affix_id and affix_group_id(scene, service, wmid) ~= affix_id then return "completed" end
+    if affix_id and U.affix_group_id(scene, service, wmid) ~= affix_id then return "completed" end
     local boss_group = (target and target.is_boss) or (destination and destination.is_boss)
     local travel_slot = destination and destination.slot
     local no_sd = not boss_group and ((target and target.no_server_data) or (destination and destination.no_server_data))
-    local record = g.invoke(service, "GetServerData", int_arg, wmid)
+    local record = g.invoke(service, "GetServerData", CFG.int_arg, wmid)
     local sync, visible, count, unit
     local server_confirmed = false
     if record then
@@ -1157,8 +1174,8 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
         local valid_sync = sync ~= nil and (sync_class == "Azur.Gameplay.World.Service.Map.EnemyGroupSync"
             or sync_class == "Azur.Gameplay.World.Service.Map.RandomEnemyGroupSync"
             or type(sync) == "table")
-        visible = valid_sync and g.invoke(sync, "get_VisibleEnemies", none) or nil
-        count = visible and g.invoke(visible, "get_Count", none)
+        visible = valid_sync and g.invoke(sync, "get_VisibleEnemies", CFG.none) or nil
+        count = visible and g.invoke(visible, "get_Count", CFG.none)
         if active ~= true or record_active ~= true then return "loading", {load_stage = 2, server_confirmed = false} end
         if not count then
             -- record._syncData 为空时，若非 Boss 且本地 WorldUnit 已加载，回退读取 unit.m_SyncData 或活体成员列表，
@@ -1166,7 +1183,7 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
             if not boss_group then
                 unit = world.map_unit(scene, wmid)
                 if unit then
-                    local us, _, _, uvis, ucnt = read_unit_enemy_sync(g, unit)
+                    local us, _, _, uvis, ucnt = U.read_unit_enemy_sync(g, unit)
                     if us then
                         if ucnt <= 0 then return mark_completed() end
                         sync, visible, count = us, uvis, ucnt
@@ -1187,7 +1204,7 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
         end
         if active ~= true or complete ~= false then return "loading", {load_stage = 1, server_confirmed = false} end
         unit = live_unit
-        local us, _, _, uvis, ucnt = read_unit_enemy_sync(g, unit)
+        local us, _, _, uvis, ucnt = U.read_unit_enemy_sync(g, unit)
         if us then
             if ucnt <= 0 then return mark_completed() end
             sync, visible, count = us, uvis, ucnt
@@ -1195,14 +1212,14 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
         end
     else
         if active ~= true or complete ~= false then return "loading", {load_stage = 1, server_confirmed = false} end
-        local ok_nc, need_create = pcall(g.invoke, service, "IsObjectNeedCreate", int_arg, wmid)
+        local ok_nc, need_create = pcall(g.invoke, service, "IsObjectNeedCreate", CFG.int_arg, wmid)
         if ok_nc and need_create == false then return "excluded" end
         unit = world.map_unit(scene, wmid)
         if not unit then
-            if world_map_missing_or_filtered(scene, wmid, true) then return "excluded" end
+            if U.world_map_missing_or_filtered(scene, wmid, true) then return "excluded" end
             return "loading", {any_loading = true, load_stage = 3, server_confirmed = false}
         end
-        local us, _, _, uvis, ucnt = read_unit_enemy_sync(g, unit)
+        local us, _, _, uvis, ucnt = U.read_unit_enemy_sync(g, unit)
         if us then
             if ucnt <= 0 then return mark_completed() end
             sync, visible, count = us, uvis, ucnt
@@ -1216,7 +1233,7 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
     local pending, stages, visible_slots = {}, {}, {}
     if visible and count then
         for i = 0, count - 1 do
-            local slot = g.invoke(visible, "get_Item", int_arg, i)
+            local slot = g.invoke(visible, "get_Item", CFG.int_arg, i)
             if slot == nil then return "loading", {load_stage = 2} end
             visible_slots[slot] = true
             if (not wanted or wanted[slot])
@@ -1234,14 +1251,14 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
     elseif unit then
         -- 本地已加载但无 _syncData 且尚未加入 kibo_targets（如 find_loaded_nearby_group 发现的近身组）：
         -- 从 m_EnemyUnitList 读取存活槽位，避免 pending 为空误判为 completed。
-        local ok_grp, grp = pcall(g.invoke, unit, "get_Group", none)
+        local ok_grp, grp = pcall(g.invoke, unit, "get_Group", CFG.none)
         local mlist = ok_grp and grp and g.get(grp, "m_EnemyUnitList")
-        local mcnt = mlist and g.invoke(mlist, "get_Count", none) or 0
+        local mcnt = mlist and g.invoke(mlist, "get_Count", CFG.none) or 0
         for i = 0, mcnt - 1 do
-            local mem = g.invoke(mlist, "get_Item", int_arg, i)
+            local mem = g.invoke(mlist, "get_Item", CFG.int_arg, i)
             if mem then
-                local slot = g.invoke(mem, "get_ObjIndex", none)
-                local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", none)
+                local slot = g.invoke(mem, "get_ObjIndex", CFG.none)
+                local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", CFG.none)
                 local ok_rm, removing = pcall(g.get, mem, "m_IsRemoving")
                 if slot ~= nil and not (ok_ds and dead_sync == true) and not (ok_rm and removing == true) then
                     visible_slots[slot] = true
@@ -1276,33 +1293,33 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
 
     unit = unit or world.map_unit(scene, wmid)
     if not unit then
-        if not wait_for_model and world_map_missing_or_filtered(scene, wmid, no_sd and not record) then return "excluded" end
+        if not wait_for_model and U.world_map_missing_or_filtered(scene, wmid, no_sd and not record) then return "excluded" end
         return loading(3)
     end
-    if group_aoi_excluded(scene, unit) then
+    if U.group_aoi_excluded(scene, unit) then
         if wait_for_model then return loading(4) end
         return "excluded"
     end
-    local ok_grp, grp = pcall(g.invoke, unit, "get_Group", none)
+    local ok_grp, grp = pcall(g.invoke, unit, "get_Group", CFG.none)
     local mlist = ok_grp and grp and g.get(grp, "m_EnemyUnitList")
-    local mcnt = mlist and g.invoke(mlist, "get_Count", none) or 0
+    local mcnt = mlist and g.invoke(mlist, "get_Count", CFG.none) or 0
     if mcnt <= 0 then return loading(mlist and 5 or 4) end
 
     local enemy_table = find_class(scene, "kibo_enemy_table", "Azur.Gameplay.Table", "TDEnemyTable")
-    local sync_st = sync and g.invoke(sync, "get_SpecialType", none) or 0
-    local sync_si = sync and g.invoke(sync, "get_SpecialIndex", none) or -1
+    local sync_st = sync and g.invoke(sync, "get_SpecialType", CFG.none) or 0
+    local sync_si = sync and g.invoke(sync, "get_SpecialIndex", CFG.none) or -1
 
     local origin = world.player(scene)
     local catch_members, kill_members, unloaded_members, kept_specials = {}, {}, {}, nil
     for i = 0, mcnt - 1 do
-        local mem = g.invoke(mlist, "get_Item", int_arg, i)
+        local mem = g.invoke(mlist, "get_Item", CFG.int_arg, i)
         if mem then
-            local slot = g.invoke(mem, "get_ObjIndex", none)
+            local slot = g.invoke(mem, "get_ObjIndex", CFG.none)
             local expected = pending[slot]
             local already_handled = slot == nil or (wanted and not visible_slots[slot]) or (boss_group and not expected)
                 or (killed_slots and killed_slots[slot]) or (skip_slots and skip_slots[slot])
-            local alive = g.invoke(mem, "IsAlive", none) == true
-            local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", none)
+            local alive = g.invoke(mem, "IsAlive", CFG.none) == true
+            local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", CFG.none)
             local ok_rm, removing = pcall(g.get, mem, "m_IsRemoving")
             -- An old local unit can be tearing down while its replacement streams in.
             -- Only a synced death can settle a confirmed visible slot during removal.
@@ -1313,21 +1330,21 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
             end
             if not already_handled and (alive or expected) and not (ok_ds and dead_sync == true) and not (ok_rm and removing == true) then
                 stages[slot] = 1
-                local ment, mhandle = resolve_monster(g, mem)
+                local ment, mhandle = U.resolve_monster(g, mem)
                 if not alive or not ment or not mhandle then
-                    local aoi_st, aoi_item = member_aoi_state(scene, mem)
+                    local aoi_st, aoi_item = U.member_aoi_state(scene, mem)
                     if aoi_st == "excluded" then
                         if wait_for_model and expected then pending[slot] = true end
                     else
-                        local ok_c, cfg_id = pcall(g.invoke, mem, "GetConfigId", none)
+                        local ok_c, cfg_id = pcall(g.invoke, mem, "GetConfigId", CFG.none)
                         if not ok_c or type(cfg_id) ~= "number" or cfg_id <= 0 then
                             -- Brand-new EnemyUnit may report configId == 0 before init completes.
                             pending[slot] = true
                         else
                             stages[slot] = 2
-                            local ok_s1, st1 = pcall(g.invoke, mem, "get_SpecialTypeParam", none)
+                            local ok_s1, st1 = pcall(g.invoke, mem, "get_SpecialTypeParam", CFG.none)
                             local st3 = (sync_st >= 1 and sync_st <= 5 and slot == sync_si) and sync_st or 0
-                            local eff_st = effective_special_type(ok_s1 and st1 or 0, 0, st3, options.keep_flash)
+                            local eff_st = U.effective_special_type(ok_s1 and st1 or 0, 0, st3, options.keep_flash)
                             local elig_act, is_boss = member_eligible_by_cfg(scene, enemy_table, cfg_id, eff_st, options)
                             if elig_act == "loading" then
                                 pending[slot] = expected
@@ -1336,15 +1353,15 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
                                     local pos
                                     if aoi_item then
                                         local ok_cp, cpos = pcall(g.get, aoi_item, "m_CachePosition")
-                                        if ok_cp then pos = valid_pos(g, cpos) end
+                                        if ok_cp then pos = U.valid_pos(g, cpos) end
                                     end
                                     if not pos then
-                                        local ok_p, mpos = pcall(g.invoke, mem, "GetPosition", none)
-                                        if ok_p then pos = valid_pos(g, mpos) end
+                                        local ok_p, mpos = pcall(g.invoke, mem, "GetPosition", CFG.none)
+                                        if ok_p then pos = U.valid_pos(g, mpos) end
                                     end
                                     -- AOI range flags lag behind the player's arrival. Moving again
                                     -- to the same spawn can restart streaming on every poll.
-                                    if pos and is_boss and origin and in_kill_range(g, origin,
+                                    if pos and is_boss and origin and U.in_kill_range(g, origin,
                                         g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z"), M.boss_approach_range) then
                                         pending[slot] = true
                                     elseif pos then
@@ -1364,28 +1381,28 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
                     end
                 else
                     local mdata = g.get(ment, "data")
-                    local ap = mdata and g.invoke(mdata, "get_aliveProperty", none)
-                    local hp = ap and g.invoke(ap, "get_TotalHp", none) or 0
-                    local max_hp = ap and g.invoke(ap, "get_totalMaxHp", none) or 0
+                    local ap = mdata and g.invoke(mdata, "get_aliveProperty", CFG.none)
+                    local hp = ap and g.invoke(ap, "get_TotalHp", CFG.none) or 0
+                    local max_hp = ap and g.invoke(ap, "get_totalMaxHp", CFG.none) or 0
                     stages[slot] = ap and 4 or 3
                     if max_hp <= 0 or hp <= 0 then
                         -- A visible slot can bind before its HP snapshot arrives.
                         if expected or max_hp <= 0 then pending[slot] = true end
                     else
                         stages[slot] = 5
-                        local cfg_id = g.invoke(mdata, "get_configId", none)
-                        local entity_id = g.invoke(mdata, "get_entityId", none)
+                        local cfg_id = g.invoke(mdata, "get_configId", CFG.none)
+                        local entity_id = g.invoke(mdata, "get_entityId", CFG.none)
                         local einfo = get_enemy_info(scene, enemy_table, cfg_id)
                         if not cfg_id or cfg_id <= 0 or not entity_id or entity_id == 0 or (expected and not einfo) then
                             pending[slot] = true
                         elseif einfo and einfo.is_kibo then
-                            local ok_s1, st1 = pcall(g.invoke, mem, "get_SpecialTypeParam", none)
-                            local ok_s2, st2 = pcall(g.invoke, mdata, "get_SpecialTypeParam", none)
+                            local ok_s1, st1 = pcall(g.invoke, mem, "get_SpecialTypeParam", CFG.none)
+                            local ok_s2, st2 = pcall(g.invoke, mdata, "get_SpecialTypeParam", CFG.none)
                             local st3 = (sync_st >= 1 and sync_st <= 5 and slot == sync_si) and sync_st or 0
-                            local eff_st, action = effective_special_type(
+                            local eff_st, action = U.effective_special_type(
                                 ok_s1 and st1 or 0, ok_s2 and st2 or 0, st3, options.keep_flash)
                             -- A spawn slot is not a reliable distance check for a moving catch target.
-                            local pos = monster_position(g, mdata, action ~= "catch" and mem)
+                            local pos = U.monster_position(g, mdata, action ~= "catch" and mem)
                             local is_boss = einfo.is_boss
                             local entry = {
                                 mem = mem, ment = ment, handle = mhandle, data = mdata, ap = ap,
@@ -1407,10 +1424,10 @@ function M.inspect_group(scene, wmid, options, killed_slots, skip_slots, destina
                             elseif action == "keep" then
                                 kept_specials = kept_specials or {}
                                 kept_specials[#kept_specials + 1] = entry
-                            elseif action == "kill" and should_kill_info(einfo, options) then
+                            elseif action == "kill" and U.should_kill_info(einfo, options) then
                                 if not pos or not origin then
                                     pending[slot] = true
-                                elseif in_kill_range(g, origin, entry.x, entry.y, entry.z) then
+                                elseif U.in_kill_range(g, origin, entry.x, entry.y, entry.z) then
                                     kill_members[#kill_members + 1] = entry
                                 else
                                     -- Already loaded but outside reach. Approach like a distant sibling.
@@ -1484,7 +1501,7 @@ end
 local function now_sec(scene)
     local time_cls = find_class(scene, "kibo_time_cls", "UnityEngine", "Time")
     if not time_cls then return nil end
-    local ok, t = pcall(scene.g.invoke, time_cls, "get_realtimeSinceStartup", none)
+    local ok, t = pcall(scene.g.invoke, time_cls, "get_realtimeSinceStartup", CFG.none)
     return ok and type(t) == "number" and t or nil
 end
 
@@ -1492,7 +1509,7 @@ M.combat_time = now_sec
 
 -- A late combat pass gets only what is left of the mod's update, including
 -- direct catch attempts that do not go through combat_batch.
-local function deadline_for(scene, start, duration, batch)
+function U.deadline_for(scene, start, duration, batch)
     local deadline = scene.frame and scene.frame.deadline
     if batch then deadline = math.min(deadline or batch, batch) end
     if start then deadline = math.min(deadline or math.huge, start + duration) end
@@ -1519,7 +1536,7 @@ function M.combat_batch(scene, owner, list, step, started)
     end
     owner.next_attack = nil
     local start = started or M.combat_time(scene)
-    local deadline = deadline_for(scene, start, burst_time_budget)
+    local deadline = U.deadline_for(scene, start, CFG.burst_time_budget)
     local limit = start and 12 or 4
     local hits = math.floor(M.kill_burst_hits / math.min(count, limit))
     for n = 0, count - 1 do
@@ -1548,17 +1565,17 @@ local function collect_live_nearby_groups(scene, px, py, pz, limit_sq, ignore_id
     local g = scene.g
     local wm_cls = find_class(scene, "kibo_wm_cls", "Lens.Gameplay.Modules.BigWorld", "WorldManager")
     if not wm_cls then return end
-    local ok_wm, wm = pcall(g.invoke, wm_cls, "get_Instance", none)
+    local ok_wm, wm = pcall(g.invoke, wm_cls, "get_Instance", CFG.none)
     if not ok_wm or not wm then return end
     local ok_em, em = pcall(g.get, wm, "m_entityManager")
     if not ok_em or not em then return end
     local ok_ml, mlist = pcall(g.get, em, defense_field or "m_monsterList")
     if not ok_ml or not mlist then return end
-    local ok_mc, mcnt = pcall(g.invoke, mlist, "get_Count", none)
+    local ok_mc, mcnt = pcall(g.invoke, mlist, "get_Count", CFG.none)
     if not ok_mc or type(mcnt) ~= "number" or mcnt <= 0 then return end
 
     local worldmap_table = find_class(scene, "worldmap_table", "Azur.Gameplay.Table", "TDWorldmapTable")
-    local limit, start = math.min(mcnt, nearby_handle_cap), 0
+    local limit, start = math.min(mcnt, CFG.nearby_handle_cap), 0
     if sweep then
         start = sweep.offset or 0
         if start >= mcnt then return end
@@ -1576,13 +1593,13 @@ local function collect_live_nearby_groups(scene, px, py, pz, limit_sq, ignore_id
             if defense_field then scene.kibo_defense_cursor[defense_field] = (start + i) % mcnt end
             return
         end
-        local ok_h, h = pcall(g.invoke, mlist, "get_Item", int_arg, (start + i) % mcnt)
+        local ok_h, h = pcall(g.invoke, mlist, "get_Item", CFG.int_arg, (start + i) % mcnt)
         if ok_h and h then
             local ment
-            local ok_iv, is_valid = pcall(g.invoke, h, "IsValid", none)
+            local ok_iv, is_valid = pcall(g.invoke, h, "IsValid", CFG.none)
             if ok_iv then
                 if is_valid == true then
-                    local ok_ge, ent = pcall(g.invoke, h, "get_entity", none)
+                    local ok_ge, ent = pcall(g.invoke, h, "get_entity", CFG.none)
                     if ok_ge then ment = ent end
                 end
             else
@@ -1591,25 +1608,25 @@ local function collect_live_nearby_groups(scene, px, py, pz, limit_sq, ignore_id
             local ok_md, mdata
             if ment then ok_md, mdata = pcall(g.get, ment, "data") end
             if ok_md and mdata then
-                local ok_bu, bu = pcall(g.invoke, mdata, "get_BelongUnit", none)
+                local ok_bu, bu = pcall(g.invoke, mdata, "get_BelongUnit", CFG.none)
                 bu = ok_bu and bu or nil
                 -- 无论 m_monsterList 还是 m_kiBoEntityList，均优先读取 mdata:get_worldMapId()，
                 -- 再回退 BelongUnit / BelongGroup 的 get_ObjID()，避免 m_monsterList 缺少 BelongUnit 或 ObjID 不匹配而漏怪。
-                local ok_oid, wmid = pcall(g.invoke, mdata, "get_worldMapId", none)
+                local ok_oid, wmid = pcall(g.invoke, mdata, "get_worldMapId", CFG.none)
                 if bu and not (ok_oid and type(wmid) == "number" and wmid > 0) then
-                    ok_oid, wmid = pcall(g.invoke, bu, "get_ObjID", none)
+                    ok_oid, wmid = pcall(g.invoke, bu, "get_ObjID", CFG.none)
                 end
                 if bu and not (ok_oid and type(wmid) == "number" and wmid > 0) then
-                    local ok_bg, bg = pcall(g.invoke, bu, "get_BelongGroup", none)
+                    local ok_bg, bg = pcall(g.invoke, bu, "get_BelongGroup", CFG.none)
                     if ok_bg and bg then
-                        ok_oid, wmid = pcall(g.invoke, bg, "get_ObjID", none)
+                        ok_oid, wmid = pcall(g.invoke, bg, "get_ObjID", CFG.none)
                     end
                 end
                 if ok_oid and type(wmid) == "number" and wmid > 0
                     and not seen_ids[wmid]
                     and not (ignore_ids and ignore_ids[wmid])
-                    and not is_mythical_group(scene.map_id, wmid, nil) then
-                    local pos = monster_position(g, mdata, bu)
+                    and not U.is_mythical_group(scene.map_id, wmid, nil) then
+                    local pos = U.monster_position(g, mdata, bu)
                     if pos then
                         local mx, my, mz = g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z")
                         local dx, dy, dz = mx - px, my - py, mz - pz
@@ -1618,7 +1635,7 @@ local function collect_live_nearby_groups(scene, px, py, pz, limit_sq, ignore_id
                             local row_info = get_worldmap_row(scene, worldmap_table, wmid)
                             local spawner_id = row_info and row_info.spawner_id
                             -- 50m 内已经实体刷出的活体奇波必然在可玩区域，不再因静态表 area_id 误拦。
-                            if not is_mythical_group(scene.map_id, wmid, spawner_id) then
+                            if not U.is_mythical_group(scene.map_id, wmid, spawner_id) then
                                 seen_ids[wmid] = true
                                 candidates[#candidates + 1] = {
                                     entry = {
@@ -1639,7 +1656,7 @@ local function collect_live_nearby_groups(scene, px, py, pz, limit_sq, ignore_id
     if sweep and start + limit < mcnt then return start + limit end
 end
 
-local live_lists = {"m_monsterList", "m_kiBoEntityList"}
+CFG.live_lists = {"m_monsterList", "m_kiBoEntityList"}
 
 function M.find_loaded_nearby_group(scene, options, has_purple, ignore_ids, max_range)
     local targets_map = scene.kibo_targets
@@ -1668,10 +1685,10 @@ function M.find_loaded_nearby_group(scene, options, has_purple, ignore_ids, max_
             end
         end
         if sweep then
-            sweep.remaining = nearby_handle_cap
-            while live_lists[sweep.source] do
+            sweep.remaining = CFG.nearby_handle_cap
+            while CFG.live_lists[sweep.source] do
                 sweep.offset = collect_live_nearby_groups(scene, px, py, pz, limit_sq, ignore_ids,
-                    seen_ids, candidates, live_lists[sweep.source], sweep)
+                    seen_ids, candidates, CFG.live_lists[sweep.source], sweep)
                 if sweep.offset then break end
                 sweep.source = sweep.source + 1
             end
@@ -1696,12 +1713,12 @@ function M.find_loaded_nearby_group(scene, options, has_purple, ignore_ids, max_
     end
 
     local t0 = now_sec(scene)
-    local deadline = deadline_for(scene, t0, nearby_inspect_budget)
+    local deadline = U.deadline_for(scene, t0, CFG.nearby_inspect_budget)
     local best_entry, best_info, best_catch
     local checked = 0
     local index = sweep and sweep.index or 1
     while index <= #candidates do
-        if checked > 0 and (checked >= nearby_inspect_cap or deadline_reached(scene, deadline)) then break end
+        if checked > 0 and (checked >= CFG.nearby_inspect_cap or deadline_reached(scene, deadline)) then break end
         local cand = candidates[index]
         index = index + 1
         local entry = cand.entry
@@ -1758,12 +1775,12 @@ function M.diagnose_nearby_skipped(scene, options, max_range)
     local g = scene.g
     local wm_cls = find_class(scene, "kibo_wm_cls", "Lens.Gameplay.Modules.BigWorld", "WorldManager")
     if not wm_cls then return nil end
-    local ok_wm, wm = pcall(g.invoke, wm_cls, "get_Instance", none)
+    local ok_wm, wm = pcall(g.invoke, wm_cls, "get_Instance", CFG.none)
     if not ok_wm or not wm then return nil end
     local ok_em, em = pcall(g.get, wm, "m_entityManager")
     if not ok_em or not em then return nil end
     local enemy_table = find_class(scene, "kibo_enemy_table", "Azur.Gameplay.Table", "TDEnemyTable")
-    local ok_rt, root = pcall(g.invoke, scene.world, "get_service", none)
+    local ok_rt, root = pcall(g.invoke, scene.world, "get_service", CFG.none)
     local service = ok_rt and root and g.get(root, "map") or nil
     local px, py, pz = g.get(ppos, "x"), g.get(ppos, "y"), g.get(ppos, "z")
     if type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then return nil end
@@ -1772,17 +1789,17 @@ function M.diagnose_nearby_skipped(scene, options, max_range)
     for _, field in ipairs({"m_monsterList", "m_kiBoEntityList"}) do
         local ok_ml, mlist = pcall(g.get, em, field)
         local ok_mc, mcnt = false, 0
-        if ok_ml and mlist then ok_mc, mcnt = pcall(g.invoke, mlist, "get_Count", none) end
+        if ok_ml and mlist then ok_mc, mcnt = pcall(g.invoke, mlist, "get_Count", CFG.none) end
         if ok_mc and type(mcnt) == "number" and mcnt > 0 then
             for i = 0, math.min(mcnt, 32) - 1 do
                 if #samples >= 4 then break end
-                local ok_h, h = pcall(g.invoke, mlist, "get_Item", int_arg, i)
+                local ok_h, h = pcall(g.invoke, mlist, "get_Item", CFG.int_arg, i)
                 local ment = nil
                 if ok_h and h then
-                    local ok_iv, is_valid = pcall(g.invoke, h, "IsValid", none)
+                    local ok_iv, is_valid = pcall(g.invoke, h, "IsValid", CFG.none)
                     if ok_iv then
                         if is_valid == true then
-                            local ok_ge, ent = pcall(g.invoke, h, "get_entity", none)
+                            local ok_ge, ent = pcall(g.invoke, h, "get_entity", CFG.none)
                             if ok_ge then ment = ent end
                         end
                     else
@@ -1792,24 +1809,24 @@ function M.diagnose_nearby_skipped(scene, options, max_range)
                 local ok_md, mdata = false, nil
                 if ment then ok_md, mdata = pcall(g.get, ment, "data") end
                 if ok_md and mdata then
-                    local ok_camp, camp = pcall(g.invoke, mdata, "get_campType", none)
-                    local hostile = (not ok_camp) or camp == camp_monster or camp == camp_monster2
-                    local ok_eid, eid = pcall(g.invoke, mdata, "get_entityId", none)
+                    local ok_camp, camp = pcall(g.invoke, mdata, "get_campType", CFG.none)
+                    local hostile = (not ok_camp) or camp == CFG.camp_monster or camp == CFG.camp_monster2
+                    local ok_eid, eid = pcall(g.invoke, mdata, "get_entityId", CFG.none)
                     if hostile and ok_eid and type(eid) == "number" and eid > 0 and not seen_eid[eid] then
                         seen_eid[eid] = true
-                        local ok_ap, ap = pcall(g.invoke, mdata, "get_aliveProperty", none)
+                        local ok_ap, ap = pcall(g.invoke, mdata, "get_aliveProperty", CFG.none)
                         local ok_hp, hp = false, nil
-                        if ok_ap and ap then ok_hp, hp = pcall(g.invoke, ap, "get_TotalHp", none) end
-                        local pos = monster_position(g, mdata, nil)
+                        if ok_ap and ap then ok_hp, hp = pcall(g.invoke, ap, "get_TotalHp", CFG.none) end
+                        local pos = U.monster_position(g, mdata, nil)
                         if ok_hp and type(hp) == "number" and hp > 0 and pos then
                             local dx = g.get(pos, "x") - px
                             local dy = g.get(pos, "y") - py
                             local dz = g.get(pos, "z") - pz
                             if dx * dx + dy * dy + dz * dz <= limit_sq then
-                                local ok_cfg, cfg_id = pcall(g.invoke, mdata, "get_configId", none)
+                                local ok_cfg, cfg_id = pcall(g.invoke, mdata, "get_configId", CFG.none)
                                 cfg_id = ok_cfg and type(cfg_id) == "number" and cfg_id or nil
                                 local einfo = cfg_id and get_enemy_info(scene, enemy_table, cfg_id)
-                                local ok_st, st_val = pcall(g.invoke, mdata, "get_SpecialTypeParam", none)
+                                local ok_st, st_val = pcall(g.invoke, mdata, "get_SpecialTypeParam", CFG.none)
                                 st_val = (ok_st and type(st_val) == "number") and st_val or 0
                                 local name = (einfo and einfo.name) or ("id:" .. tostring(cfg_id or 0))
                                 local reason = "other"
@@ -1819,29 +1836,29 @@ function M.diagnose_nearby_skipped(scene, options, max_range)
                                     local act = targets.kibo_special_action(st_val, options and options.keep_flash)
                                     if act == "keep" then
                                         reason = "keep_flash"
-                                    elseif act == "kill" and options and not should_kill_info(einfo, options) then
+                                    elseif act == "kill" and options and not U.should_kill_info(einfo, options) then
                                         reason = "filter"
                                     else
-                                        local ok_wm2, wmid = pcall(g.invoke, mdata, "get_worldMapId", none)
+                                        local ok_wm2, wmid = pcall(g.invoke, mdata, "get_worldMapId", CFG.none)
                                         wmid = (ok_wm2 and type(wmid) == "number" and wmid > 0) and wmid or nil
                                         if not wmid then
-                                            local ok_bu, bu = pcall(g.invoke, mdata, "get_BelongUnit", none)
+                                            local ok_bu, bu = pcall(g.invoke, mdata, "get_BelongUnit", CFG.none)
                                             if ok_bu and bu then
-                                                local ok_oid, oid = pcall(g.invoke, bu, "get_ObjID", none)
+                                                local ok_oid, oid = pcall(g.invoke, bu, "get_ObjID", CFG.none)
                                                 if ok_oid and type(oid) == "number" and oid > 0 then wmid = oid end
                                             end
                                         end
                                         if wmid and service then
-                                            local ok_a, actv = pcall(g.invoke, service, "IsObjectActive", int_arg, wmid)
-                                            local ok_c, comp = pcall(g.invoke, service, "IsObjectComplete", int_arg, wmid)
-                                            local ok_r, rec = pcall(g.invoke, service, "GetServerData", int_arg, wmid)
+                                            local ok_a, actv = pcall(g.invoke, service, "IsObjectActive", CFG.int_arg, wmid)
+                                            local ok_c, comp = pcall(g.invoke, service, "IsObjectComplete", CFG.int_arg, wmid)
+                                            local ok_r, rec = pcall(g.invoke, service, "GetServerData", CFG.int_arg, wmid)
                                             if (ok_a and actv ~= true) or (ok_c and comp ~= false) then
                                                 reason = "inactive"
-                                            elseif world_map_missing_or_filtered(scene, wmid, true) then
+                                            elseif U.world_map_missing_or_filtered(scene, wmid, true) then
                                                 reason = "filtered"
                                             elseif not (ok_r and rec) then
                                                 reason = "no_sd:" .. tostring(wmid)
-                                            elseif world_map_missing_or_filtered(scene, wmid, false) then
+                                            elseif U.world_map_missing_or_filtered(scene, wmid, false) then
                                                 reason = "missing:" .. tostring(wmid)
                                             else
                                                 local wm_tbl = find_class(scene, "worldmap_table", "Azur.Gameplay.Table", "TDWorldmapTable")
@@ -1852,8 +1869,8 @@ function M.diagnose_nearby_skipped(scene, options, max_range)
                                                 local rsy = g.get(rec, "_syncData")
                                                 local rvis = -1
                                                 if rsy then
-                                                    local ok_v, vl = pcall(g.invoke, rsy, "get_VisibleEnemies", none)
-                                                    if ok_v and vl then rvis = g.invoke(vl, "get_Count", none) or -1 end
+                                                    local ok_v, vl = pcall(g.invoke, rsy, "get_VisibleEnemies", CFG.none)
+                                                    if ok_v and vl then rvis = g.invoke(vl, "get_Count", CFG.none) or -1 end
                                                 end
                                                 local u = world.map_unit(scene, wmid)
                                                 local ub = false
@@ -1891,12 +1908,12 @@ function M.diagnose_nearby_skipped(scene, options, max_range)
     return nil
 end
 
-local function is_non_hostile_camp(camp)
-    return camp == camp_player or camp == camp_neutral or camp == camp_other_player
+function U.is_non_hostile_camp(camp)
+    return camp == CFG.camp_player or camp == CFG.camp_neutral or camp == CFG.camp_other_player
 end
 
-local function is_hostile_camp(camp)
-    return camp == camp_monster or camp == camp_monster2
+function U.is_hostile_camp(camp)
+    return camp == CFG.camp_monster or camp == CFG.camp_monster2
 end
 
 -- Avoid copying the world registry or re-reading the current group when
@@ -1909,7 +1926,7 @@ local function nearby_units(scene, group_id, px, py, pz, limit_sq, include_curre
     end
     table.sort(candidates, function(a, b) return a.d2 < b.d2 end)
     local units = {}
-    for i = 1, math.min(#candidates, nearby_inspect_cap) do
+    for i = 1, math.min(#candidates, CFG.nearby_inspect_cap) do
         local id = candidates[i].entry.id
         units[#units + 1] = world.map_unit(scene, id)
     end
@@ -1917,12 +1934,12 @@ local function nearby_units(scene, group_id, px, py, pz, limit_sq, include_curre
 end
 
 -- The live group can receive a respawned variant before the map service does.
-local function live_special_slots(g, unit, group)
+function U.live_special_slots(g, unit, group)
     local slots = {}
     local ok, sync = pcall(g.get, unit, "m_SyncData")
     if ok and sync then
-        local ok_st, st = pcall(g.invoke, sync, "get_SpecialType", none)
-        local ok_si, si = pcall(g.invoke, sync, "get_SpecialIndex", none)
+        local ok_st, st = pcall(g.invoke, sync, "get_SpecialType", CFG.none)
+        local ok_si, si = pcall(g.invoke, sync, "get_SpecialIndex", CFG.none)
         if ok_st and targets.kibo_special_labels[st] and ok_si and si ~= nil then slots[si] = true end
     end
     if group then
@@ -1936,12 +1953,12 @@ end
 -- TotalHp includes unacknowledged damage. In a dungeon an entire batch
 -- can remain in the index map even while the enemy is still fighting.
 -- Only consider a live, bound world slot. EntityManager also lists corpses.
-local function pending_damage_hp(g, mem, ment, ap, eid, total)
+function U.pending_damage_hp(g, mem, ment, ap, eid, total)
     if not mem or g.get(mem, "m_IsInBattle") ~= true
-        or g.invoke(mem, "get_EntityID", none) ~= eid
-        or g.invoke(mem, "IsDeadBySyncData", none) ~= false
-        or g.invoke(ment, "get_isAlive", none) ~= true then return end
-    local hp = g.invoke(ap, "get_hp", none)
+        or g.invoke(mem, "get_EntityID", CFG.none) ~= eid
+        or g.invoke(mem, "IsDeadBySyncData", CFG.none) ~= false
+        or g.invoke(ment, "get_isAlive", CFG.none) ~= true then return end
+    local hp = g.invoke(ap, "get_hp", CFG.none)
     local delta = g.get(ap, "m_totalDamageIndexValue")
     if type(hp) == "number" and hp > 0 and type(delta) == "number" and delta < 0
         and math.abs(hp + delta - total) < 0.5 then return hp end
@@ -1955,7 +1972,7 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
     local limit_sq = (max_range or M.kill_range)^2
 
     local enemy_table = find_class(scene, "kibo_enemy_table", "Azur.Gameplay.Table", "TDEnemyTable")
-    local ok_svc, svc = pcall(g.invoke, scene.world, "get_service", none)
+    local ok_svc, svc = pcall(g.invoke, scene.world, "get_service", CFG.none)
     local service = ok_svc and svc and g.get(svc, "map") or nil
     local results, seen = {}, {}
     local stats = {world_units = 0, entity_monsters = 0, rejects = {}, samples = {}}
@@ -1970,18 +1987,18 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
 
     local function try_add_monster(wmid, spawner_id, mem, ment, mhandle, mdata, sync_st, sync_si, strict_camp, protected_slots)
         if not ment or not mdata then return end
-        local ok_eid, entity_id = pcall(g.invoke, mdata, "get_entityId", none)
+        local ok_eid, entity_id = pcall(g.invoke, mdata, "get_entityId", CFG.none)
         entity_id = ok_eid and entity_id or nil
         if resume and entity_id ~= resume.entity_id and (not wmid or wmid ~= resume.wmid) then return end
-        local ok_camp, camp = pcall(g.invoke, mdata, "get_campType", none)
+        local ok_camp, camp = pcall(g.invoke, mdata, "get_campType", CFG.none)
         local ok_dis, disappearing = pcall(g.get, ment, "m_IsDisappearing")
         if ok_dis and disappearing == true then return reject("disappearing", entity_id, nil, camp) end
-        local ok_wd, wait_del = pcall(g.invoke, mdata, "get_isWaitDelete", none)
+        local ok_wd, wait_del = pcall(g.invoke, mdata, "get_isWaitDelete", CFG.none)
         if ok_wd and wait_del == true then return reject("wait_delete", entity_id, nil, camp) end
 
         if strict_camp then
-            if not (ok_camp and is_hostile_camp(camp)) then return reject("camp", entity_id, nil, camp) end
-        elseif ok_camp and is_non_hostile_camp(camp) then
+            if not (ok_camp and U.is_hostile_camp(camp)) then return reject("camp", entity_id, nil, camp) end
+        elseif ok_camp and U.is_non_hostile_camp(camp) then
             return reject("camp", entity_id, nil, camp)
         end
 
@@ -1991,31 +2008,31 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
         -- EntityManager can already contain a later wave. Defer it only
         -- when the slot identifies a different live enemy in this scan.
         if strict_camp and not current_group_id and mem then
-            local bound, id = pcall(g.invoke, mem, "get_EntityID", none)
+            local bound, id = pcall(g.invoke, mem, "get_EntityID", CFG.none)
             if bound and id ~= entity_id and seen[id] then
                 return reject("occupied_slot", entity_id, nil, camp)
             end
         end
 
         -- The old health component can disappear between a BREAK and the next scan.
-        local ok_ap, ap = pcall(g.invoke, mdata, "get_aliveProperty", none)
+        local ok_ap, ap = pcall(g.invoke, mdata, "get_aliveProperty", CFG.none)
         if not ok_ap or not ap then return reject("hp", entity_id, nil, camp) end
-        local ok_hp, hp = pcall(g.invoke, ap, "get_TotalHp", none)
+        local ok_hp, hp = pcall(g.invoke, ap, "get_TotalHp", CFG.none)
         if not ok_hp or type(hp) ~= "number" then return reject("hp", entity_id, nil, camp) end
         local pending_total
         if hp <= 0 then
-            if hotkey and not strict_camp and is_hostile_camp(camp) then
-                local ok, actual = pcall(pending_damage_hp, g, mem, ment, ap, entity_id, hp)
+            if hotkey and not strict_camp and U.is_hostile_camp(camp) then
+                local ok, actual = pcall(U.pending_damage_hp, g, mem, ment, ap, entity_id, hp)
                 if ok and actual then pending_total, hp = hp, actual end
             end
             if not pending_total then return reject("hp", entity_id, nil, camp, hp) end
         end
-        local ok_max, max_hp = pcall(g.invoke, ap, "get_totalMaxHp", none)
+        local ok_max, max_hp = pcall(g.invoke, ap, "get_totalMaxHp", CFG.none)
         if resume and (not ok_max or type(max_hp) ~= "number" or max_hp < hp) then
             return reject("max_hp", entity_id, nil, camp, hp)
         end
 
-        local pos = monster_position(g, mdata, mem)
+        local pos = U.monster_position(g, mdata, mem)
         if not pos then return reject("no_pos", entity_id, nil, camp, hp) end
 
         local mx, my, mz = g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z")
@@ -2023,21 +2040,21 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
         local d2 = dx * dx + dy * dy + dz * dz
         if d2 > limit_sq then return reject("range", entity_id, nil, camp, hp) end
 
-        local ok_cfg, cfg_id = pcall(g.invoke, mdata, "get_configId", none)
+        local ok_cfg, cfg_id = pcall(g.invoke, mdata, "get_configId", CFG.none)
         cfg_id = ok_cfg and cfg_id or nil
         local einfo = cfg_id and get_enemy_info(scene, enemy_table, cfg_id) or nil
         if pending_total and (not einfo or not einfo.is_kibo or einfo.is_boss
             or not ok_max or type(max_hp) ~= "number" or hp > max_hp) then
             return reject("hp", entity_id, cfg_id, camp, pending_total)
         end
-        if not einfo and not (ok_camp and is_hostile_camp(camp)) then return reject("no_info", entity_id, cfg_id, camp, hp) end
+        if not einfo and not (ok_camp and U.is_hostile_camp(camp)) then return reject("no_info", entity_id, cfg_id, camp, hp) end
 
         local is_kibo = einfo and einfo.is_kibo or false
-        if options and (not is_kibo or not should_kill_info(einfo, options)) then return end
+        if options and (not is_kibo or not U.should_kill_info(einfo, options)) then return end
         local slot = nil
         local mem_in_battle = false
         if mem then
-            local ok_sl, sl = pcall(g.invoke, mem, "get_ObjIndex", none)
+            local ok_sl, sl = pcall(g.invoke, mem, "get_ObjIndex", CFG.none)
             if ok_sl then slot = sl end
             if protected_slots and protected_slots[slot] then return end
             local ok_ib, ib = pcall(g.get, mem, "m_IsInBattle")
@@ -2046,10 +2063,10 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
         local eff_st = 0
         if is_kibo or not einfo then
             local ok_s1, st1 = false, 0
-            if mem then ok_s1, st1 = pcall(g.invoke, mem, "get_SpecialTypeParam", none) end
-            local ok_s2, st2 = pcall(g.invoke, mdata, "get_SpecialTypeParam", none)
+            if mem then ok_s1, st1 = pcall(g.invoke, mem, "get_SpecialTypeParam", CFG.none) end
+            local ok_s2, st2 = pcall(g.invoke, mdata, "get_SpecialTypeParam", CFG.none)
             local st3 = (sync_st and sync_st >= 1 and sync_st <= 5 and slot ~= nil and slot == sync_si) and sync_st or 0
-            eff_st = effective_special_type(ok_s1 and st1 or 0, ok_s2 and st2 or 0, st3, true)
+            eff_st = U.effective_special_type(ok_s1 and st1 or 0, ok_s2 and st2 or 0, st3, true)
         end
 
         seen[entity_id] = true
@@ -2062,7 +2079,7 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
             is_kibo = is_kibo,
             is_boss = einfo and einfo.is_boss or false,
             catch_ratio = einfo and einfo.catch_ratio,
-            is_mythical = is_mythical_group(scene.map_id, wmid, spawner_id),
+            is_mythical = U.is_mythical_group(scene.map_id, wmid, spawner_id),
             in_battle = mem_in_battle,
             special_type = eff_st,
             x = mx, y = my, z = mz, d2 = d2
@@ -2077,22 +2094,22 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
     elseif current_group_id then
         unit_list = nearby_units(scene, current_group_id, px, py, pz, limit_sq, include_current or not options)
     else
-        local ok_m, manager = pcall(g.invoke, scene.world, "get_WorldMapMgr", none)
+        local ok_m, manager = pcall(g.invoke, scene.world, "get_WorldMapMgr", CFG.none)
         local units = ok_m and manager and g.get(manager, "m_AllWorldMapUnits")
-        local count = units and g.invoke(units, "get_Count", none) or 0
+        local count = units and g.invoke(units, "get_Count", CFG.none) or 0
         stats.world_units = type(count) == "number" and count or 0
         if count > 0 then
             if scene.array and scene.unit_type then
-                local arr = g.invoke(scene.array, "CreateInstance", array_args, scene.unit_type, count)
-                g.invoke(g.invoke(units, "get_Values", none), "CopyTo", unit_array, arr, 0)
+                local arr = g.invoke(scene.array, "CreateInstance", CFG.array_args, scene.unit_type, count)
+                g.invoke(g.invoke(units, "get_Values", CFG.none), "CopyTo", CFG.unit_array, arr, 0)
                 for i = 0, count - 1 do
-                    unit_list[#unit_list + 1] = g.invoke(arr, "GetValue", int_arg, i)
+                    unit_list[#unit_list + 1] = g.invoke(arr, "GetValue", CFG.int_arg, i)
                 end
             else
-                local vals = g.invoke(units, "get_Values", none)
-                local en = vals and g.invoke(vals, "GetEnumerator", none)
-                while en and g.invoke(en, "MoveNext", none) == true do
-                    unit_list[#unit_list + 1] = g.invoke(en, "get_Current", none)
+                local vals = g.invoke(units, "get_Values", CFG.none)
+                local en = vals and g.invoke(vals, "GetEnumerator", CFG.none)
+                while en and g.invoke(en, "MoveNext", CFG.none) == true do
+                    unit_list[#unit_list + 1] = g.invoke(en, "get_Current", CFG.none)
                 end
             end
         end
@@ -2101,33 +2118,33 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
     if #unit_list > 0 then
         for _, unit in ipairs(unit_list) do
             if unit and tostring(unit) == "Azur.Gameplay.Units.World.WorldEnemyGroup"
-                and g.invoke(unit, "IsDispose", none) ~= true then
-                local ok_wmid, wmid = pcall(g.invoke, unit, "get_WorldMapId", none)
+                and g.invoke(unit, "IsDispose", CFG.none) ~= true then
+                local ok_wmid, wmid = pcall(g.invoke, unit, "get_WorldMapId", CFG.none)
                 wmid = ok_wmid and wmid or nil
-                local ok_sp, spawner_id = pcall(g.invoke, unit, "get_SpawnerId", none)
+                local ok_sp, spawner_id = pcall(g.invoke, unit, "get_SpawnerId", CFG.none)
                 spawner_id = ok_sp and spawner_id or nil
                 local sync_st, sync_si = 0, -1
                 if wmid and service then
-                    local ok_sd, record = pcall(g.invoke, service, "GetServerData", int_arg, wmid)
+                    local ok_sd, record = pcall(g.invoke, service, "GetServerData", CFG.int_arg, wmid)
                     local sync = ok_sd and record and g.get(record, "_syncData")
                     if sync then
-                        local ok_st, st = pcall(g.invoke, sync, "get_SpecialType", none)
-                        local ok_si, si = pcall(g.invoke, sync, "get_SpecialIndex", none)
+                        local ok_st, st = pcall(g.invoke, sync, "get_SpecialType", CFG.none)
+                        local ok_si, si = pcall(g.invoke, sync, "get_SpecialIndex", CFG.none)
                         if ok_st and type(st) == "number" then sync_st = st end
                         if ok_si and type(si) == "number" then sync_si = si end
                     end
                 end
-                local ok_grp, grp = pcall(g.invoke, unit, "get_Group", none)
+                local ok_grp, grp = pcall(g.invoke, unit, "get_Group", CFG.none)
                 local mlist = ok_grp and grp and g.get(grp, "m_EnemyUnitList")
-                local mcnt = mlist and g.invoke(mlist, "get_Count", none) or 0
-                local protected_slots = current_group_id and live_special_slots(g, unit, ok_grp and grp)
+                local mcnt = mlist and g.invoke(mlist, "get_Count", CFG.none) or 0
+                local protected_slots = current_group_id and U.live_special_slots(g, unit, ok_grp and grp)
                 for i = 0, mcnt - 1 do
-                    local mem = g.invoke(mlist, "get_Item", int_arg, i)
-                    if mem and g.invoke(mem, "IsAlive", none) == true then
-                        local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", none)
+                    local mem = g.invoke(mlist, "get_Item", CFG.int_arg, i)
+                    if mem and g.invoke(mem, "IsAlive", CFG.none) == true then
+                        local ok_ds, dead_sync = pcall(g.invoke, mem, "IsDeadBySyncData", CFG.none)
                         local ok_rm, removing = pcall(g.get, mem, "m_IsRemoving")
                         if not (ok_ds and dead_sync == true) and not (ok_rm and removing == true) then
-                            local ment, mhandle = resolve_monster(g, mem)
+                            local ment, mhandle = U.resolve_monster(g, mem)
                             if ment and mhandle then
                                 local mdata = g.get(ment, "data")
                                 try_add_monster(wmid, spawner_id, mem, ment, mhandle, mdata, sync_st, sync_si,
@@ -2150,49 +2167,49 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
     -- entities that are not registered under WorldEnemyGroup.
     local wm_cls = find_class(scene, "kibo_wm_cls", "Lens.Gameplay.Modules.BigWorld", "WorldManager")
     local ok_wm, wm = false, nil
-    if wm_cls then ok_wm, wm = pcall(g.invoke, wm_cls, "get_Instance", none) end
+    if wm_cls then ok_wm, wm = pcall(g.invoke, wm_cls, "get_Instance", CFG.none) end
     local ok_em, em = false, nil
     if ok_wm and wm then ok_em, em = pcall(g.get, wm, "m_entityManager") end
     if ok_em and em then
         for _, field_name in ipairs({"m_monsterList", "m_kiBoEntityList"}) do
             local ok_ml, mlist = pcall(g.get, em, field_name)
             local ok_mc, mcnt = false, nil
-            if ok_ml and mlist then ok_mc, mcnt = pcall(g.invoke, mlist, "get_Count", none) end
+            if ok_ml and mlist then ok_mc, mcnt = pcall(g.invoke, mlist, "get_Count", CFG.none) end
             if ok_mc and type(mcnt) == "number" and mcnt > 0 then
                 stats.entity_monsters = stats.entity_monsters + mcnt
                 for i = 0, mcnt - 1 do
-                    local ok_h, h = pcall(g.invoke, mlist, "get_Item", int_arg, i)
+                    local ok_h, h = pcall(g.invoke, mlist, "get_Item", CFG.int_arg, i)
                     if ok_h and h then
                         local ment, mhandle
-                        local ok_iv, is_valid = pcall(g.invoke, h, "IsValid", none)
+                        local ok_iv, is_valid = pcall(g.invoke, h, "IsValid", CFG.none)
                         if ok_iv then
                             if is_valid == true then
-                                local ok_ge, ent = pcall(g.invoke, h, "get_entity", none)
+                                local ok_ge, ent = pcall(g.invoke, h, "get_entity", CFG.none)
                                 if ok_ge and ent then ment, mhandle = ent, h end
                             end
                         else
                             ment = h
-                            local ok_bh, bh = pcall(g.invoke, h, "get_BindHandle", none)
+                            local ok_bh, bh = pcall(g.invoke, h, "get_BindHandle", CFG.none)
                             mhandle = ok_bh and bh or nil
                         end
                         if ment then
                             local ok_md, mdata = pcall(g.get, ment, "data")
                             if ok_md and mdata then
-                                local ok_bu, belong = pcall(g.invoke, mdata, "get_BelongUnit", none)
+                                local ok_bu, belong = pcall(g.invoke, mdata, "get_BelongUnit", CFG.none)
                                 belong = ok_bu and belong or nil
                                 if belong then
                                     -- Multi-wave dungeons reuse the same EnemyUnit slot for later waves: after
                                     -- wave 1 dies the slot stays IsDeadBySyncData / m_IsRemoving while the new
                                     -- wave's live entity (hp > 0) is attached to it. Trust the live entity data
                                     -- and just stop reading slot metadata from the stale belong unit.
-                                    local ok_ds, dead_sync = pcall(g.invoke, belong, "IsDeadBySyncData", none)
+                                    local ok_ds, dead_sync = pcall(g.invoke, belong, "IsDeadBySyncData", CFG.none)
                                     local ok_rm, removing = pcall(g.get, belong, "m_IsRemoving")
                                     if (ok_ds and dead_sync == true) or (ok_rm and removing == true) then
                                         stats.stale_belong = (stats.stale_belong or 0) + 1
                                         belong = nil
                                     end
                                 end
-                                local ok_mw, m_wmid = pcall(g.invoke, mdata, "get_worldMapId", none)
+                                local ok_mw, m_wmid = pcall(g.invoke, mdata, "get_worldMapId", CFG.none)
                                 m_wmid = (ok_mw and type(m_wmid) == "number" and m_wmid > 0) and m_wmid or nil
                                 try_add_monster(m_wmid, nil, belong, ment, mhandle, mdata, 0, -1, true)
                             end
@@ -2207,24 +2224,24 @@ function M.find_loaded_kibos_in_range(scene, max_range, current_group_id, option
     return results, stats
 end
 
-local function extract_entity_id(g, item)
+function U.extract_entity_id(g, item)
     if type(item) == "number" then
         return item > 0 and item or nil
     end
     if not item then return nil end
-    local ok_id, eid = pcall(g.invoke, item, "get_entityId", none)
+    local ok_id, eid = pcall(g.invoke, item, "get_entityId", CFG.none)
     if ok_id and type(eid) == "number" and eid > 0 then return eid end
-    local ok_ent, ent = pcall(g.invoke, item, "get_entity", none)
+    local ok_ent, ent = pcall(g.invoke, item, "get_entity", CFG.none)
     if ok_ent and ent then
         local ok_d, data = pcall(g.get, ent, "data")
         if ok_d and data then
-            local ok_eid, deid = pcall(g.invoke, data, "get_entityId", none)
+            local ok_eid, deid = pcall(g.invoke, data, "get_entityId", CFG.none)
             if ok_eid and type(deid) == "number" and deid > 0 then return deid end
         end
     end
     local ok_d, data = pcall(g.get, item, "data")
     if ok_d and data then
-        local ok_eid, deid = pcall(g.invoke, data, "get_entityId", none)
+        local ok_eid, deid = pcall(g.invoke, data, "get_entityId", CFG.none)
         if ok_eid and type(deid) == "number" and deid > 0 then return deid end
     end
     return nil
@@ -2232,12 +2249,12 @@ end
 
 local function collect_battle_list_ids(g, list, out)
     if not list then return end
-    local ok_c, cnt = pcall(g.invoke, list, "get_Count", none)
+    local ok_c, cnt = pcall(g.invoke, list, "get_Count", CFG.none)
     if not ok_c or type(cnt) ~= "number" or cnt <= 0 then return end
     for i = 0, cnt - 1 do
-        local ok_it, item = pcall(g.invoke, list, "get_Item", int_arg, i)
+        local ok_it, item = pcall(g.invoke, list, "get_Item", CFG.int_arg, i)
         if ok_it and item ~= nil then
-            local eid = extract_entity_id(g, item)
+            local eid = U.extract_entity_id(g, item)
             if eid then out[eid] = true end
         end
     end
@@ -2251,30 +2268,30 @@ local function collect_in_battle_entity_ids(scene)
         local ok_bnc, bnc = pcall(g.get, bm, "battleNormalCenter")
         if ok_bnc and bnc then
             for _, method in ipairs({"GetInMyFightMonsterIdList", "GetInBattleMonsterEntityId"}) do
-                local ok_l, list = pcall(g.invoke, bnc, method, none)
+                local ok_l, list = pcall(g.invoke, bnc, method, CFG.none)
                 if ok_l and list then collect_battle_list_ids(g, list, eids) end
             end
         end
         local ok_rg, rg = pcall(g.get, bm, "relationGraph")
         if ok_rg and rg then
-            local ok_el, elist = pcall(g.invoke, rg, "GetMyPlayerEnemyList", none)
+            local ok_el, elist = pcall(g.invoke, rg, "GetMyPlayerEnemyList", CFG.none)
             if ok_el and elist then collect_battle_list_ids(g, elist, eids) end
         end
     end
-    local ok_uib, uib = pcall(g.invoke, scene.world, "get_UIBattleDataMgr", none)
+    local ok_uib, uib = pcall(g.invoke, scene.world, "get_UIBattleDataMgr", CFG.none)
     if ok_uib and uib then
         local ok_md, mdict = pcall(g.get, uib, "_monsterEntityDict")
         if ok_md and mdict then
-            local ok_keys, keys = pcall(g.invoke, mdict, "get_Keys", none)
+            local ok_keys, keys = pcall(g.invoke, mdict, "get_Keys", CFG.none)
             if ok_keys and keys then
-                local ok_en, en = pcall(g.invoke, keys, "GetEnumerator", none)
+                local ok_en, en = pcall(g.invoke, keys, "GetEnumerator", CFG.none)
                 if ok_en and en then
                     while true do
-                        local ok_n, has_next = pcall(g.invoke, en, "MoveNext", none)
+                        local ok_n, has_next = pcall(g.invoke, en, "MoveNext", CFG.none)
                         if not ok_n or has_next ~= true then break end
-                        local ok_k, key = pcall(g.invoke, en, "get_Current", none)
+                        local ok_k, key = pcall(g.invoke, en, "get_Current", CFG.none)
                         if ok_k then
-                            local eid = extract_entity_id(g, key)
+                            local eid = U.extract_entity_id(g, key)
                             if eid then eids[eid] = true end
                         end
                     end
@@ -2289,10 +2306,10 @@ function M.is_protected_special(g, m)
     if m.is_mythical == true then return true end
     if m.special_type and m.special_type > 0 then return true end
     local ok_s1, st1 = false, 0
-    if m.mem then ok_s1, st1 = pcall(g.invoke, m.mem, "get_SpecialTypeParam", none) end
+    if m.mem then ok_s1, st1 = pcall(g.invoke, m.mem, "get_SpecialTypeParam", CFG.none) end
     local ok_s2, st2 = false, 0
-    if m.data then ok_s2, st2 = pcall(g.invoke, m.data, "get_SpecialTypeParam", none) end
-    local eff = effective_special_type(ok_s1 and st1 or 0, ok_s2 and st2 or 0, m.special_type or 0, true)
+    if m.data then ok_s2, st2 = pcall(g.invoke, m.data, "get_SpecialTypeParam", CFG.none) end
+    local eff = U.effective_special_type(ok_s1 and st1 or 0, ok_s2 and st2 or 0, m.special_type or 0, true)
     if eff and eff > 0 then
         m.special_type = eff
         return true
@@ -2313,7 +2330,7 @@ function M.find_in_battle_enemies(scene, max_range, fallback_range)
             local m = list[i]
             local matched = (m.entity_id and eids[m.entity_id] == true) or m.in_battle == true
             if not matched and bm and m.handle then
-                local ok_ib, in_b = pcall(g.invoke, bm, "IsInBattle", handle_arg, m.handle)
+                local ok_ib, in_b = pcall(g.invoke, bm, "IsInBattle", CFG.handle_arg, m.handle)
                 if ok_ib and in_b == true then matched = true end
             end
             if matched then
@@ -2354,7 +2371,7 @@ end
 -- CN skillsub_ele_value, AzurPromiliaData 8f6c5dde. Candidate skill/element
 -- pairs (high ratios and smaller hits for capture). Resource maps contain UObjectIds
 -- as well as integer IDs: validate ownership, level, type and ratio in-game.
-local skill_candidates = {
+CFG.skill_candidates = {
     [101003] = {{10100313, 101003122}, {10100326, 101003131}, {10100313, 101003118}, {10100325, 101003191}, {10100303, 101003037}},
     [101007] = {{10100713, 101007150}, {10100713, 101007120}, {10100713, 101007224}, {10100713, 101007222}, {10100704, 101007152}},
     [101008] = {{10100813, 101008190}, {10100813, 101008084}, {10100813, 101008081}, {10100843, 101008184}, {10100812, 101008033}, {10100801, 101008000}, {10100803, 101008011}},
@@ -2380,12 +2397,12 @@ local skill_candidates = {
     [199003] = {{19900326, 199003137}, {19900313, 199003063}, {19900313, 199003061}, {19900313, 199003424}, {19900301, 199003001}},
     [199008] = {{19900813, 199008040}, {19900842, 199008412}, {19900811, 199008034}, {19900826, 199008041}, {19900801, 199008000}},
 }
-local property_sig = {"System.Int32", "System.Boolean", "System.Collections.Generic.List<System.Int32>"}
-local element_value_sig = {"System.Int32", "System.Int32", "System.Int32"}
+CFG.property_sig = {"System.Int32", "System.Boolean", "System.Collections.Generic.List<System.Int32>"}
+CFG.element_value_sig = {"System.Int32", "System.Int32", "System.Int32"}
 
 local function read_call(g, obj, name, sig, ...)
     if not obj then return nil end
-    local ok, value = pcall(g.invoke, obj, name, sig or none, ...)
+    local ok, value = pcall(g.invoke, obj, name, sig or CFG.none, ...)
     if ok then return value end
     return nil
 end
@@ -2410,7 +2427,7 @@ function M.boss_transition(scene, member, watch, clock)
     local resumed = watch.switch_since ~= nil
     watch.switch_since = nil
     if not watch.engaged then
-        local in_battle = member.handle and read_call(g, bm, "IsInBattle", handle_arg, member.handle)
+        local in_battle = member.handle and read_call(g, bm, "IsInBattle", CFG.handle_arg, member.handle)
         if in_battle ~= true and member.mem then
             local read, active = pcall(g.get, member.mem, "m_IsInBattle")
             if read and active == true then in_battle = true end
@@ -2427,20 +2444,20 @@ end
 local function knockback_cost(g, co, eid)
     local offset = g.get(co, "pointerOffset")
     if type(offset) ~= "number" or offset <= 0 then return end
-    local row = g.new(g.find("Azur.Core.MMap", "ConfigTDamageElementParams"), none)
-    g.invoke(row, "set_pointerOffset", int_arg, offset)
-    if not g.invoke(row, "get_isValidConfig", none)
-        or g.invoke(row, "get_elementConfigId", none) ~= eid then return end
-    local kb = g.invoke(row, "get_knockBackParams", none)
-    if g.invoke(row, "get_isModifyKnockBackConfig", none) and kb and g.invoke(kb, "get_isValidConfig", none) then
-        if g.invoke(kb, "get_active", none) == false then return 0 end
-        return 1 + math.abs(g.invoke(kb, "get_force", none)) + math.abs(g.invoke(kb, "get_angle", none))
+    local row = g.new(g.find("Azur.Core.MMap", "ConfigTDamageElementParams"), CFG.none)
+    g.invoke(row, "set_pointerOffset", CFG.int_arg, offset)
+    if not g.invoke(row, "get_isValidConfig", CFG.none)
+        or g.invoke(row, "get_elementConfigId", CFG.none) ~= eid then return end
+    local kb = g.invoke(row, "get_knockBackParams", CFG.none)
+    if g.invoke(row, "get_isModifyKnockBackConfig", CFG.none) and kb and g.invoke(kb, "get_isValidConfig", CFG.none) then
+        if g.invoke(kb, "get_active", CFG.none) == false then return 0 end
+        return 1 + math.abs(g.invoke(kb, "get_force", CFG.none)) + math.abs(g.invoke(kb, "get_angle", CFG.none))
     end
-    return 1 + math.abs(g.invoke(row, "get_knockBackForce", none))
+    return 1 + math.abs(g.invoke(row, "get_knockBackForce", CFG.none))
 end
 
 local function ranked_elements(scene, hero, now)
-    local candidates = skill_candidates[hero.cfg]
+    local candidates = CFG.skill_candidates[hero.cfg]
     if not candidates or not hero.sp then return end
     scene.kibo_ranked = scene.kibo_ranked or {}
     local old = scene.kibo_ranked[hero.cfg]
@@ -2454,7 +2471,7 @@ local function ranked_elements(scene, hero, now)
     if type(count) ~= "number" or count < 1 then return end
     local levels = {}
     for i = 0, math.min(count, 64) - 1 do
-        local sk = read_call(g, skills, "get_Item", int_arg, i)
+        local sk = read_call(g, skills, "get_Item", CFG.int_arg, i)
         local id = read_call(g, sk, "get_id") or read_call(g, sk, "get_skillId")
         if id then levels[id] = read_call(g, sk, "get_skillLevel") end
     end
@@ -2463,12 +2480,12 @@ local function ranked_elements(scene, hero, now)
         local sid, eid = pair[1], pair[2]
         local lv = levels[sid]
         if type(lv) == "number" and lv > 0 then
-            local row = read_call(g, values, "GetSkillsubEleValue", element_value_sig, eid, sid, lv)
+            local row = read_call(g, values, "GetSkillsubEleValue", CFG.element_value_sig, eid, sid, lv)
             local params = read_call(g, row, "get_valueParam")
-            local ratio = read_call(g, params, "get_Item", int_arg, 1)
+            local ratio = read_call(g, params, "get_Item", CFG.int_arg, 1)
             if type(ratio) == "number" and ratio > 0 then
-                local co = read_call(g, scm, "GetElementExist", int_arg, eid)
-                    or read_call(g, scm, "GetElement", int_arg, eid)
+                local co = read_call(g, scm, "GetElementExist", CFG.int_arg, eid)
+                    or read_call(g, scm, "GetElement", CFG.int_arg, eid)
                 local rt = read_call(g, co, "get_runtimeType")
                 if read_call(g, rt, "get_Name") == "ConfigTDamageElementParams" then
                     result.owners[eid], result.ratio[eid] = sid, ratio
@@ -2486,7 +2503,7 @@ local function ranked_elements(scene, hero, now)
     return result
 end
 
-local function read_hero(g, handle)
+function U.read_hero(g, handle)
     local entity = read_call(g, handle, "get_entity")
     local data = entity and g.get(entity, "data")
     local eid = read_call(g, data, "get_entityId")
@@ -2565,7 +2582,7 @@ local function attack_result(state, hero, status, rollback, element)
     return status
 end
 
-local function due(state, sample, seconds, ticks)
+function U.due(state, sample, seconds, ticks)
     if state.last and sample.at then return state.last - sample.at >= seconds end
     return state.tick - sample.tick >= ticks
 end
@@ -2586,8 +2603,8 @@ local function select_strike(state, party, leader)
                 local sample = state.strikes[id]
                 if sample and sample.hero ~= hero.id then sample = nil end
                 local primary = hero == leader and id == preferred
-                if sample and sample.blocked and due(state, sample, 0.12, 6) then sample = nil end
-                if primary and (not sample or (sample.mean and due(state, sample, 0.4, 24))) then
+                if sample and sample.blocked and U.due(state, sample, 0.12, 6) then sample = nil end
+                if primary and (not sample or (sample.mean and U.due(state, sample, 0.4, 24))) then
                     retry_primary = true
                 elseif sample and sample.mean then
                     if sample.mean > best_damage or (sample.mean == best_damage and primary) then
@@ -2640,18 +2657,18 @@ local function formation_attacker(scene, pd, active, state, now, compare)
         if not read_call(g, it, "MoveNext") then break end
         local index = read_call(g, it, "get_Current")
         if type(index) == "number" and index >= 0 then
-            local slot = read_call(g, formation, "get_Item", int_arg, index)
+            local slot = read_call(g, formation, "get_Item", CFG.int_arg, index)
             local id = slot and g.get(slot, "heroEntityId")
             if id and id > 0 and not g.get(slot, "disable") then
-                local handle = read_call(g, pd, "GetHeroEntity", int_arg, index)
-                local hero = read_call(g, handle, "IsValid") == true and read_hero(g, handle)
+                local handle = read_call(g, pd, "GetHeroEntity", CFG.int_arg, index)
+                local hero = read_call(g, handle, "IsValid") == true and U.read_hero(g, handle)
                 local ap = hero and read_call(g, hero.data, "get_aliveProperty")
                 local hp = read_call(g, ap, "get_TotalHp")
                 if hero and hero.id == id and hero.sp and hp and hp > 0 then
                     local controlled = active and hero.id == active.id
                     if controlled then active_slot = hero end
                     local function stat(key)
-                        return read_call(g, ap, "GetBattlePropertyCurrentValue", property_sig, key, false, nil) or 0
+                        return read_call(g, ap, "GetBattlePropertyCurrentValue", CFG.property_sig, key, false, nil) or 0
                     end
                     local atk = stat(1)
                     local crit = math.min(1, math.max(0, stat(7) / 10000))
@@ -2692,10 +2709,10 @@ end
 
 local function hero_info(scene, state, log, compare)
     local g = scene.g
-    local pm = g.invoke(scene.world, "get_playerMgr", none)
-    local pd = pm and g.invoke(pm, "get_myPlayerData", none)
-    local ctrl = pd and g.invoke(pd, "GetPlayerMainControl", bool_arg, false)
-    local active = read_hero(g, ctrl)
+    local pm = g.invoke(scene.world, "get_playerMgr", CFG.none)
+    local pd = pm and g.invoke(pm, "get_myPlayerData", CFG.none)
+    local ctrl = pd and g.invoke(pd, "GetPlayerMainControl", CFG.bool_arg, false)
+    local active = U.read_hero(g, ctrl)
     if not active then return nil, "no_hero" end
     local ok, selected, pending = pcall(formation_attacker, scene, pd, active, state, now_sec(scene), compare)
     local hero = selected
@@ -2732,7 +2749,7 @@ function M.party_health(scene)
     local em = find_class(scene, "kibo_em_cls", "Lens.Gameplay.Modules.BigWorld", "EntityManager")
     local function inspect_handle(handle, expected_id)
         if not handle or read_call(g, handle, "IsValid") ~= true then return false end
-        local hero = read_hero(g, handle)
+        local hero = U.read_hero(g, handle)
         if not hero then return false end
         if expected_id and expected_id > 0 and hero.id ~= expected_id then return false end
         local ap = read_call(g, hero.data, "get_aliveProperty")
@@ -2742,7 +2759,7 @@ function M.party_health(scene)
         end
         local is_dead = false
         if em and hero.id and hero.id > 0 then
-            local ok_d, d = pcall(g.invoke, em, "IsEntityDead", int_arg, hero.id)
+            local ok_d, d = pcall(g.invoke, em, "IsEntityDead", CFG.int_arg, hero.id)
             if ok_d and d == true then is_dead = true end
         end
         if type(hp) == "number" then
@@ -2769,10 +2786,10 @@ function M.party_health(scene)
             if not read_call(g, it, "MoveNext") then break end
             local index = read_call(g, it, "get_Current")
             if type(index) == "number" and index >= 0 then
-                local slot = read_call(g, formation, "get_Item", int_arg, index)
+                local slot = read_call(g, formation, "get_Item", CFG.int_arg, index)
                 local id = slot and g.get(slot, "heroEntityId")
                 if id and id > 0 and not g.get(slot, "disable") then
-                    local handle = read_call(g, pd, "GetHeroEntity", int_arg, index)
+                    local handle = read_call(g, pd, "GetHeroEntity", CFG.int_arg, index)
                     inspect_handle(handle, id)
                 end
             end
@@ -2780,7 +2797,7 @@ function M.party_health(scene)
     end
 
     if out.total == 0 then
-        local ctrl = read_call(g, pd, "GetPlayerMainControl", bool_arg, false)
+        local ctrl = read_call(g, pd, "GetPlayerMainControl", CFG.bool_arg, false)
         inspect_handle(ctrl, nil)
     end
     out.known = out.total > 0
@@ -2790,16 +2807,16 @@ end
 local function flush_battle_info(scene)
     local bs_cls = find_class(scene, "kibo_bs_cls", "", "BattleService")
     if bs_cls then
-        pcall(scene.g.invoke, bs_cls, "SendBattleInfoDatas", bool_arg, true)
+        pcall(scene.g.invoke, bs_cls, "SendBattleInfoDatas", CFG.bool_arg, true)
     end
 end
 
 M.flush_battle_info = flush_battle_info
 
-local function list_or_array_count(g, seq)
-    local ok_l, len = pcall(g.invoke, seq, "get_Length", none)
+function U.list_or_array_count(g, seq)
+    local ok_l, len = pcall(g.invoke, seq, "get_Length", CFG.none)
     if ok_l and type(len) == "number" then return len, "GetValue" end
-    local ok_c, cnt = pcall(g.invoke, seq, "get_Count", none)
+    local ok_c, cnt = pcall(g.invoke, seq, "get_Count", CFG.none)
     if ok_c and type(cnt) == "number" then return cnt, "get_Item" end
     return 0, nil
 end
@@ -2818,17 +2835,17 @@ local function collect_damage_text_groups(scene)
     end
     local ok_b, blocks = pcall(g.get, ui, "m_blocks")
     if not ok_b or not blocks then return nil end
-    local blen, bget = list_or_array_count(g, blocks)
+    local blen, bget = U.list_or_array_count(g, blocks)
     if blen <= 0 or not bget then return nil end
     local groups = {}
     for i = 0, blen - 1 do
-        local ok_bi, blk = pcall(g.invoke, blocks, bget, int_arg, i)
+        local ok_bi, blk = pcall(g.invoke, blocks, bget, CFG.int_arg, i)
         if ok_bi and blk and tostring(blk):find("DamageTextBlock", 1, true) then
             local ok_r, rends = pcall(g.get, blk, "m_damageTextGroupRenderers")
             if ok_r and rends then
-                local rlen, rget = list_or_array_count(g, rends)
+                local rlen, rget = U.list_or_array_count(g, rends)
                 for j = 0, rlen - 1 do
-                    local ok_ri, rend = pcall(g.invoke, rends, rget, int_arg, j)
+                    local ok_ri, rend = pcall(g.invoke, rends, rget, CFG.int_arg, j)
                     if ok_ri and rend then
                         local ok_gr, grp = pcall(g.get, rend, "m_damageTextGroup")
                         if ok_gr and grp then groups[#groups + 1] = grp end
@@ -2845,14 +2862,14 @@ end
 
 -- GetTextCount counts labels. A single 2942 is one label, four glyphs.
 -- Bound bridge calls and retain the conservative path for older renderers.
-local function rendered_glyphs(g, group, count)
+function U.rendered_glyphs(g, group, count)
     if count > 64 then return 240 end
     local data = g.get(group, "m_data")
-    if not data or g.invoke(data, "get_Count", none) ~= count then return nil end
+    if not data or g.invoke(data, "get_Count", CFG.none) ~= count then return nil end
     local sum = 0
     for i = 0, count - 1 do
-        local label = g.invoke(data, "get_Item", int_arg, i)
-        local digits = label and g.invoke(label, "get_textCount", none)
+        local label = g.invoke(data, "get_Item", CFG.int_arg, i)
+        local digits = label and g.invoke(label, "get_textCount", CFG.none)
         if type(digits) ~= "number" or digits < 1 then return nil end
         sum = sum + digits
         if sum >= 240 then break end
@@ -2864,7 +2881,7 @@ local function available_hits(scene, hp)
     -- Reserve 12 characters for each entry already present. For new Boss
     -- hits use the remaining HP digit count plus two decoration characters.
     local function space(occupied)
-        if not hp or hp < 1 then return math.max(0, damage_text_limit - occupied) end
+        if not hp or hp < 1 then return math.max(0, CFG.damage_text_limit - occupied) end
         local width = #("%.0f"):format(hp) + 2
         return math.max(0, math.min(32, math.floor((240 - occupied * 12) / width)))
     end
@@ -2872,11 +2889,11 @@ local function available_hits(scene, hp)
     local groups = collect_damage_text_groups(scene)
     local glyphs = groups and 0
     for _, group in ipairs(groups or {}) do
-        local ok, count = pcall(g.invoke, group, "GetTextCount", none)
+        local ok, count = pcall(g.invoke, group, "GetTextCount", CFG.none)
         if ok and type(count) == "number" then
             used = math.max(used, count)
             if glyphs then
-                local read, size = pcall(rendered_glyphs, g, group, count)
+                local read, size = pcall(U.rendered_glyphs, g, group, count)
                 glyphs = read and size and math.max(glyphs, size) or nil
             end
         else
@@ -2888,7 +2905,7 @@ local function available_hits(scene, hp)
     if dtm then
         local ok, queue = pcall(g.get, dtm, "damageTextDatas")
         if ok and queue then
-            local counted, pending = pcall(g.invoke, queue, "get_Count", none)
+            local counted, pending = pcall(g.invoke, queue, "get_Count", CFG.none)
             if counted and type(pending) == "number" then
                 if glyphs then
                     -- Pending labels have no measured width yet. Keep room
@@ -2900,7 +2917,7 @@ local function available_hits(scene, hp)
             end
         end
     end
-    return groups and space(used) or default_max_burst_hits, groups and used
+    return groups and space(used) or CFG.default_max_burst_hits, groups and used
 end
 
 -- Compare HP before successive batches, not just the immediate local hit.
@@ -2918,18 +2935,18 @@ local function damage_result(state, hp, now, success)
     return success
 end
 
-local text_item_type = "Lens.Gameplay.Modules.BigWorld.UI.DamageTextData"
-local text_set_args = {"System.Int32", text_item_type}
-local text_retry_delay = 2
+CFG.text_item_type = "Lens.Gameplay.Modules.BigWorld.UI.DamageTextData"
+CFG.text_set_args = {"System.Int32", CFG.text_item_type}
+CFG.text_retry_delay = 2
 
-local function text_timeout(reason)
+function U.text_timeout(reason)
     local text = tostring(reason)
     return text:find("Lua callback exceeded its 100 ms execution budget", 1, true) ~= nil
         or text:find("Lua callback exceeded CPU budget", 1, true) ~= nil
         or text:find("Lua callback exceeded wall-clock guard", 1, true) ~= nil
 end
 
-local function can_combine_text(scene, queue)
+function U.can_combine_text(scene, queue)
     -- 禁用本地飘字求和合并：避免把多段真实技能伤害合成超大“大数字”显示，统一走原生字形预算平滑流控。
     return false
 end
@@ -2939,12 +2956,12 @@ end
 -- Never edit DamageRecord, unrelated events or numbers already on screen.
 local function combine_text(g, batch, target)
     local list, first = batch.list, batch.first
-    local count = g.invoke(list, "get_Count", none)
+    local count = g.invoke(list, "get_Count", CFG.none)
     if count < first or count > first + batch.room then return false end
     if count <= first + 1 then return true end
     local item, total, original
     for i = first, count - 1 do
-        local label = g.invoke(list, "get_Item", int_arg, i)
+        local label = g.invoke(list, "get_Item", CFG.int_arg, i)
         if g.get(label, "receiverEntityId") ~= target then return false end
         local value = g.get(label, "value")
         if type(value) ~= "number" or value == 0 then return false end
@@ -2959,15 +2976,15 @@ local function combine_text(g, batch, target)
     if math.abs(total) > 2147483647 then return false end
     g.set(item, "value", total)
     if g.get(item, "value") ~= total then return false end
-    g.invoke(list, "set_Item", text_set_args, first, item)
-    if g.get(g.invoke(list, "get_Item", int_arg, first), "value") ~= total then return false end
-    local ok, err = pcall(g.invoke, list, "RemoveRange", two_ints, first + 1, count - first - 1)
-    if not ok and g.invoke(list, "get_Count", none) == count then
+    g.invoke(list, "set_Item", CFG.text_set_args, first, item)
+    if g.get(g.invoke(list, "get_Item", CFG.int_arg, first), "value") ~= total then return false end
+    local ok, err = pcall(g.invoke, list, "RemoveRange", CFG.two_ints, first + 1, count - first - 1)
+    if not ok and g.invoke(list, "get_Count", CFG.none) == count then
         g.set(item, "value", original)
-        g.invoke(list, "set_Item", text_set_args, first, item)
+        g.invoke(list, "set_Item", CFG.text_set_args, first, item)
     end
-    if not ok and text_timeout(err) then error(err, 0) end
-    return ok and g.invoke(list, "get_Count", none) == first + 1
+    if not ok and U.text_timeout(err) then error(err, 0) end
+    return ok and g.invoke(list, "get_Count", CFG.none) == first + 1
 end
 
 -- A different target can append a label mid-batch. Stop this burst and
@@ -2976,9 +2993,9 @@ local function merge_batch(scene, state, batch, target, log)
     if scene.frame and scene.frame.expired() then return false end
     local ok, merged = pcall(combine_text, scene.g, batch, target)
     if not ok then
-        if text_timeout(merged) then
+        if U.text_timeout(merged) then
             scene.kibo_text_queue = nil
-            scene.kibo_combine_retry_at = state.last + text_retry_delay
+            scene.kibo_combine_retry_at = state.last + CFG.text_retry_delay
             if scene.frame then scene.frame.spent = true end
         else
             scene.kibo_combine_failed = true
@@ -3004,7 +3021,7 @@ local function hit_budget(scene, now, boss_hp, state, hero, hit_limit)
         end
         if measured and hit_limit and left >= 2 and not scene.kibo_combine_failed
             and not scene.kibo_combine_retry_at
-            and (not state.text_retry_at or now >= state.text_retry_at) and can_combine_text(scene, queue) then
+            and (not state.text_retry_at or now >= state.text_retry_at) and U.can_combine_text(scene, queue) then
             state.text_retry_at = nil
             -- Probe only within real free space. Reuse space after verifying
             -- that this target's own numbers were successfully combined.
@@ -3126,16 +3143,16 @@ function M.battle_music_idle(scene)
     if type(idle) == "boolean" then return idle end
 end
 
-local sound_args = {"System.String", "UnityEngine.GameObject", "AK.Wwise.EventCallback",
+CFG.sound_args = {"System.String", "UnityEngine.GameObject", "AK.Wwise.EventCallback",
     "System.Boolean", "System.Boolean"}
 function M.end_battle_music(scene)
     local g = scene.g
     local config = g.invoke(g.find("Lens.Gameplay.Modules.BigWorld", "BattleConfigManager"),
-        "GetBattleConfigData", none)
+        "GetBattleConfigData", CFG.none)
     local events = config and g.get(config, "bgmEnumDic")
     local event = events and g.invoke(events, "get_Item", {"System.String"}, "None")
     if event ~= "Set_State_InGameBattleState_NoneBattle" then return false end
-    return g.invoke(g.find("Azur.Gameplay", "GameAudioManager"), "PlaySound", sound_args,
+    return g.invoke(g.find("Azur.Gameplay", "GameAudioManager"), "PlaySound", CFG.sound_args,
         event, nil, nil, true, true) ~= nil
 end
 
@@ -3146,8 +3163,8 @@ local function inject_element(scene, elem_id, skill_id, hero_eid, mon_eid)
     local verify_cls = find_class(scene, "kibo_verify_cls", "", "CustomBattleVerifyInfo")
     if not aes_cls or not add_cls or not verify_cls then return false end
     scene.kibo_add_def = scene.kibo_add_def or g.get(add_cls, "DEFAULT")
-    scene.kibo_verify_def = scene.kibo_verify_def or g.new(verify_cls, none)
-    g.invoke(aes_cls, "InjectElement", inject_sig,
+    scene.kibo_verify_def = scene.kibo_verify_def or g.new(verify_cls, CFG.none)
+    g.invoke(aes_cls, "InjectElement", CFG.inject_sig,
         elem_id, skill_id, hero_eid, mon_eid, scene.kibo_add_def, scene.kibo_verify_def,
         nil, hero_eid, nil, 0, 0, 0)
     local flow = scene.kibo_flow
@@ -3169,17 +3186,17 @@ local function collect_hero_skill_ids(g, hcfg, hero_sp, primary_skill_id)
     end
     add_sid(primary_skill_id)
     if hero_sp then
-        local ok_a, atk = pcall(g.invoke, hero_sp, "get_attackSkillId", none)
+        local ok_a, atk = pcall(g.invoke, hero_sp, "get_attackSkillId", CFG.none)
         if ok_a then add_sid(atk) end
-        local ok_s, skills = pcall(g.invoke, hero_sp, "get_skills", none)
-        local scnt = ok_s and skills and select(2, pcall(g.invoke, skills, "get_Count", none)) or 0
+        local ok_s, skills = pcall(g.invoke, hero_sp, "get_skills", CFG.none)
+        local scnt = ok_s and skills and select(2, pcall(g.invoke, skills, "get_Count", CFG.none)) or 0
         if type(scnt) == "number" and scnt > 0 then
             for i = 0, math.min(scnt - 1, 64) do
-                local ok_it, sk = pcall(g.invoke, skills, "get_Item", int_arg, i)
+                local ok_it, sk = pcall(g.invoke, skills, "get_Item", CFG.int_arg, i)
                 if ok_it and sk then
-                    local ok_id, sid = pcall(g.invoke, sk, "get_skillId", none)
+                    local ok_id, sid = pcall(g.invoke, sk, "get_skillId", CFG.none)
                     if not ok_id or type(sid) ~= "number" then ok_id, sid = pcall(g.get, sk, "skillId") end
-                    if not ok_id or type(sid) ~= "number" then ok_id, sid = pcall(g.invoke, sk, "get_id", none) end
+                    if not ok_id or type(sid) ~= "number" then ok_id, sid = pcall(g.invoke, sk, "get_id", CFG.none) end
                     if ok_id then add_sid(sid) end
                 end
             end
@@ -3206,17 +3223,17 @@ local function preload_hero_damage_elements(scene, hcfg, hero_sp, primary_skill_
     end
     if st.done then return false, true end
 
-    local limit_t = deadline_for(scene, now_sec(scene), preload_time_budget, deadline)
+    local limit_t = U.deadline_for(scene, now_sec(scene), CFG.preload_time_budget, deadline)
     local loaded_any = false
     local function load_arr(arr, sid)
         if not arr then return end
-        local ok_l, len = pcall(g.invoke, arr, "get_Length", none)
+        local ok_l, len = pcall(g.invoke, arr, "get_Length", CFG.none)
         if not ok_l or type(len) ~= "number" then return end
         for i = 0, len - 1 do
-            local ok_e, eid = pcall(g.invoke, arr, "get_Item", int_arg, i)
+            local ok_e, eid = pcall(g.invoke, arr, "get_Item", CFG.int_arg, i)
             if ok_e and type(eid) == "number" and eid > 0 and not st.seen[eid] then
                 st.seen[eid] = true
-                local ok_get, co = pcall(g.invoke, scm_cls, "GetElement", int_arg, eid)
+                local ok_get, co = pcall(g.invoke, scm_cls, "GetElement", CFG.int_arg, eid)
                 if ok_get and co then
                     loaded_any = true
                     if not st.hero_eids[eid] then st.hero_eids[eid] = sid end
@@ -3231,15 +3248,15 @@ local function preload_hero_damage_elements(scene, hcfg, hero_sp, primary_skill_
         end
         local sid = st.sids[st.idx]
         st.idx = st.idx + 1
-        local ok_rm, rmaps = pcall(g.invoke, scm_cls, "GetSkillResourceMap", int_arg, sid)
+        local ok_rm, rmaps = pcall(g.invoke, scm_cls, "GetSkillResourceMap", CFG.int_arg, sid)
         if ok_rm and rmaps then
-            local ok_rl, rlen = pcall(g.invoke, rmaps, "get_Length", none)
+            local ok_rl, rlen = pcall(g.invoke, rmaps, "get_Length", CFG.none)
             if ok_rl and type(rlen) == "number" then
                 for ri = 0, rlen - 1 do
-                    local ok_it, rm = pcall(g.invoke, rmaps, "get_Item", int_arg, ri)
+                    local ok_it, rm = pcall(g.invoke, rmaps, "get_Item", CFG.int_arg, ri)
                     if ok_it and rm then
-                        load_arr(select(2, pcall(g.invoke, rm, "get_elements", none)), sid)
-                        load_arr(select(2, pcall(g.invoke, rm, "get_bulletElements", none)), sid)
+                        load_arr(select(2, pcall(g.invoke, rm, "get_elements", CFG.none)), sid)
+                        load_arr(select(2, pcall(g.invoke, rm, "get_bulletElements", CFG.none)), sid)
                     end
                 end
             end
@@ -3251,21 +3268,21 @@ end
 
 local function scan_damage_elements_dict(scene, dict, hcfg)
     local g = scene.g
-    local ok_cnt, cnt = pcall(g.invoke, dict, "get_Count", none)
+    local ok_cnt, cnt = pcall(g.invoke, dict, "get_Count", CFG.none)
     local cache = scene.kibo_elem_list_cache
     local all
     if cache and ok_cnt and cache.count == cnt then
         all = cache.all
     else
-        local keys = g.invoke(dict, "get_Keys", none)
-        local en = keys and g.invoke(keys, "GetEnumerator", none)
+        local keys = g.invoke(dict, "get_Keys", CFG.none)
+        local en = keys and g.invoke(keys, "GetEnumerator", CFG.none)
         if not en then return {}, {} end
         all = {}
-        while g.invoke(en, "MoveNext", none) == true do
-            local k = g.invoke(en, "get_Current", none)
-            local co = g.invoke(dict, "get_Item", int_arg, k)
-            local rt = co and g.invoke(co, "get_runtimeType", none)
-            local rn = rt and tostring(g.invoke(rt, "get_Name", none)) or ""
+        while g.invoke(en, "MoveNext", CFG.none) == true do
+            local k = g.invoke(en, "get_Current", CFG.none)
+            local co = g.invoke(dict, "get_Item", CFG.int_arg, k)
+            local rt = co and g.invoke(co, "get_runtimeType", CFG.none)
+            local rn = rt and tostring(g.invoke(rt, "get_Name", CFG.none)) or ""
             if rn:find("Damage", 1, true) then
                 all[#all + 1] = k
             end
@@ -3313,12 +3330,12 @@ end
 local function list_loaded_damage_elements(scene, hcfg, hero_sp, primary_skill_id, deadline)
     local g = scene.g
     local wm_cls = find_class(scene, "kibo_wm_cls", "Lens.Gameplay.Modules.BigWorld", "WorldManager")
-    local wm = wm_cls and g.invoke(wm_cls, "get_Instance", none)
+    local wm = wm_cls and g.invoke(wm_cls, "get_Instance", CFG.none)
     local scm = wm and g.get(wm, "m_skillConfigManager")
     local dict = scm and g.get(scm, "m_elementParamDic")
     if not dict then return {}, {}, nil, true end
     local hero_elems, other_elems, hero_eids = scan_damage_elements_dict(scene, dict, hcfg)
-    local ok_cnt, dict_cnt = pcall(g.invoke, dict, "get_Count", none)
+    local ok_cnt, dict_cnt = pcall(g.invoke, dict, "get_Count", CFG.none)
     dict_cnt = (ok_cnt and type(dict_cnt) == "number") and dict_cnt or nil
     local preload_done = true
     -- Freshly entered maps, fast dungeon restarts, or heroes who only cast a basic attack
@@ -3341,7 +3358,7 @@ local function list_loaded_damage_elements(scene, hcfg, hero_sp, primary_skill_i
             if loaded_any then
                 scene.kibo_elem_list_cache = nil
                 hero_elems, other_elems, hero_eids = scan_damage_elements_dict(scene, dict, hcfg)
-                ok_cnt, dict_cnt = pcall(g.invoke, dict, "get_Count", none)
+                ok_cnt, dict_cnt = pcall(g.invoke, dict, "get_Count", CFG.none)
                 dict_cnt = (ok_cnt and type(dict_cnt) == "number") and dict_cnt or dict_cnt
             end
             st = scene.kibo_hero_preloaded and scene.kibo_hero_preloaded[hcfg]
@@ -3368,7 +3385,7 @@ end
 local function basic_hits(scene, sp, elems, owners, deadline)
     local g, hits = scene.g, {}
     if not sp or not owners then return hits end
-    local ok, basic = pcall(g.invoke, sp, "get_attackSkillId", none)
+    local ok, basic = pcall(g.invoke, sp, "get_attackSkillId", CFG.none)
     if not ok or type(basic) ~= "number" or basic <= 0 then return hits end
     local classes = find_class(scene, "kibo_skill_table", "Azur.Gameplay.Table", "TDSkillTable")
     local checked = {[basic] = true}
@@ -3376,8 +3393,8 @@ local function basic_hits(scene, sp, elems, owners, deadline)
         local sid = owners[eid]
         if sid and classes and checked[sid] == nil then
             if deadline_reached(scene, deadline) then return nil end
-            local got, row = pcall(g.invoke, classes, "GetData", int_arg, sid)
-            local parent = got and row and select(2, pcall(g.invoke, row, "get_parentSkill", none))
+            local got, row = pcall(g.invoke, classes, "GetData", CFG.int_arg, sid)
+            local parent = got and row and select(2, pcall(g.invoke, row, "get_parentSkill", CFG.none))
             checked[sid] = parent == basic
         end
         if checked[sid] then hits[#hits + 1] = eid end
@@ -3438,7 +3455,7 @@ local function capture_hits(scene, member, hero, hcfg, skill_id, sp, deadline, s
     return hits
 end
 
-local function choose_capture_hit(hits, hp, stop_hp, max_hp, preferred)
+function U.choose_capture_hit(hits, hp, stop_hp, max_hp, preferred)
     local strongest, smallest
     -- Reserve a hard HP margin independently of the desired stopping point.
     -- Step down before the last strong hit would overshoot the threshold.
@@ -3456,7 +3473,7 @@ local function choose_capture_hit(hits, hp, stop_hp, max_hp, preferred)
     return strongest or smallest
 end
 
-local function collection_version(g, collection)
+function U.collection_version(g, collection)
     if not collection then return end
     for _, field in ipairs({"_version", "version"}) do
         local ok, value = pcall(g.get, collection, field)
@@ -3472,11 +3489,11 @@ local function read_wave_revision(scene)
     local instance = read_call(g, wm, "get_Instance")
     local em = instance and g.get(instance, "m_entityManager")
     if not em then return end
-    local monsters = collection_version(g, g.get(em, "m_monsterList"))
-    local kibos = collection_version(g, g.get(em, "m_kiBoEntityList"))
+    local monsters = U.collection_version(g, g.get(em, "m_monsterList"))
+    local kibos = U.collection_version(g, g.get(em, "m_kiBoEntityList"))
     if not monsters and not kibos then return end
     local manager = read_call(g, scene.world, "get_WorldMapMgr")
-    local units = manager and collection_version(g, g.get(manager, "m_AllWorldMapUnits"))
+    local units = manager and U.collection_version(g, g.get(manager, "m_AllWorldMapUnits"))
     return ("%s/%s/%s"):format(tostring(monsters), tostring(kibos), tostring(units))
 end
 
@@ -3492,7 +3509,7 @@ function M.damage_snapshot(g, m)
     local total = read_call(g, m.ap, "get_TotalHp")
     if type(hp) ~= "number" or type(total) ~= "number" then return end
     local ok, map = pcall(g.get, m.ap, "m_damageIndexMap")
-    return {hp = hp, total = total, version = ok and collection_version(g, map) or nil}
+    return {hp = hp, total = total, version = ok and U.collection_version(g, map) or nil}
 end
 
 function M.damage_unchanged(g, m, previous)
@@ -3505,13 +3522,13 @@ end
 -- counting new hits within the burst and never exceed the current HP.
 -- Do not modify the game's damage indexes or the managed health fields.
 function M.kill_hp(g, member)
-    local total = g.invoke(member.ap, "get_TotalHp", none)
+    local total = g.invoke(member.ap, "get_TotalHp", CFG.none)
     if not member.stale_damage then return total end
     if total > 0 then
         member.stale_damage, member.pending_total = nil, nil
         return total
     end
-    local actual = g.invoke(member.ap, "get_hp", none)
+    local actual = g.invoke(member.ap, "get_hp", CFG.none)
     return math.min(actual, total + member.stale_damage), actual
 end
 
@@ -3570,10 +3587,10 @@ local function probe_damage_elements(scene, hero_eid, hcfg, skill_id, member, he
     end
 
     local start_idx = cache.probe_idx or 1
-    local stop_idx = math.min(#pool, start_idx + math.min(max_probe_per_call, budget.left) - 1)
+    local stop_idx = math.min(#pool, start_idx + math.min(CFG.max_probe_per_call, budget.left) - 1)
     cache.probe_idx = start_idx
 
-    local limit_t = deadline_for(scene, now_sec(scene), 0.025, deadline)
+    local limit_t = U.deadline_for(scene, now_sec(scene), 0.025, deadline)
     local best_id, best_dmg = cache.id, cache.dmg or 0
     for idx = start_idx, stop_idx do
         if deadline_reached(scene, limit_t) then break end
@@ -3620,13 +3637,13 @@ local function element_still_loaded(scene, elem_id)
     if not elem_id then return false end
     local g = scene.g
     local wm_cls = find_class(scene, "kibo_wm_cls", "Lens.Gameplay.Modules.BigWorld", "WorldManager")
-    local wm = wm_cls and g.invoke(wm_cls, "get_Instance", none)
+    local wm = wm_cls and g.invoke(wm_cls, "get_Instance", CFG.none)
     local scm = wm and g.get(wm, "m_skillConfigManager")
     local dict = scm and g.get(scm, "m_elementParamDic")
     if not dict then return true end
-    local ok_ck, has = pcall(g.invoke, dict, "ContainsKey", int_arg, elem_id)
+    local ok_ck, has = pcall(g.invoke, dict, "ContainsKey", CFG.int_arg, elem_id)
     if ok_ck and type(has) == "boolean" then return has end
-    local ok_gi, co = pcall(g.invoke, dict, "get_Item", int_arg, elem_id)
+    local ok_gi, co = pcall(g.invoke, dict, "get_Item", CFG.int_arg, elem_id)
     return ok_gi and co ~= nil
 end
 
@@ -3736,7 +3753,7 @@ function M.death_confirmed(scene, m)
     -- Guard against a cached EnemyUnit being reused for a different wave.
     local slot = read_call(g, m.mem, "get_ObjIndex")
     if slot ~= nil and m.slot ~= nil and slot ~= m.slot then return false end
-    local ok, entity = pcall(resolve_monster, g, m.mem)
+    local ok, entity = pcall(U.resolve_monster, g, m.mem)
     if ok and entity then
         local bound, data = pcall(g.get, entity, "data")
         local eid = bound and read_call(g, data, "get_entityId")
@@ -3745,7 +3762,7 @@ function M.death_confirmed(scene, m)
     return true
 end
 
-local function depleted(scene, member)
+function U.depleted(scene, member)
     if member.is_kibo and not M.death_confirmed(scene, member) then return "pending_death" end
     return "killed"
 end
@@ -3765,7 +3782,7 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
     if member.stale_damage then
         -- An acknowledgement can arrive between frames. Do not count
         -- those attempts as consecutive misses or blacklist the attacker.
-        local actual = g.invoke(member.ap, "get_hp", none)
+        local actual = g.invoke(member.ap, "get_hp", CFG.none)
         local pending = member.pending_recovery
         if pending and M.damage_unchanged(g, member, pending) then return "waiting_sync" end
         member.pending_recovery = nil
@@ -3786,11 +3803,11 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
     local element = hero.element
 
     local hp_start = M.kill_hp(g, member)
-    if hp_start <= 0 then return depleted(scene, member) end
+    if hp_start <= 0 then return U.depleted(scene, member) end
 
-    local deadline = deadline_for(scene, t0, burst_time_budget, batch_deadline)
+    local deadline = U.deadline_for(scene, t0, CFG.burst_time_budget, batch_deadline)
     if deadline_reached(scene, deadline) then return "probing" end
-    local kill_limit = max_hits or default_max_burst_hits
+    local kill_limit = max_hits or CFG.default_max_burst_hits
     local budget, wait = hit_budget(scene, t0, member.is_boss and hp_start, state, hero_eid, kill_limit)
     if not budget then return wait end
     -- Skill selection can itself deal damage. Include it in single-hit phase checks.
@@ -3834,7 +3851,7 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
     if before_burst <= 0 then
         if batch then combine() end
         flush_battle_info(scene)
-        return depleted(scene, member)
+        return U.depleted(scene, member)
     end
     if batch then
         if probes > 1 and not combine() then
@@ -3875,7 +3892,7 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
         local cur = M.kill_hp(g, member)
         if cur <= 0 then
             flush_battle_info(scene)
-            return depleted(scene, member)
+            return U.depleted(scene, member)
         end
         local ok, sent = pcall(inject_element, scene, elem_id, skill_id, hero_eid, member.entity_id)
         if not ok or not sent then break end
@@ -3902,7 +3919,7 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
                 -- Refine total hits from actual observed per-hit damage on this target.
                 target_hits = math.min(cap, 1 + math.ceil(after / dealt) + 1)
             end
-            if unflushed >= flush_every_hits then
+            if unflushed >= CFG.flush_every_hits then
                 flush_battle_info(scene)
                 unflushed = 0
             end
@@ -3916,7 +3933,7 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
             local prior = state.recovery_hit
             if not sample and prior and prior.hero == hero_eid and prior.id == elem_id then sample = prior end
             if sample and sample.sid == skill_id and sample.dmg > 0 and state.misses == 0 then
-                target_hits = math.min(cap, recovery_batch_hits, math.ceil(cur / sample.dmg))
+                target_hits = math.min(cap, CFG.recovery_batch_hits, math.ceil(cur / sample.dmg))
             else
                 break
             end
@@ -3932,7 +3949,7 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
             if not retry then return result(status) end
             if batch then combine() end
             flush_battle_info(scene)
-            if M.kill_hp(g, member) <= 0 then return depleted(scene, member) end
+            if M.kill_hp(g, member) <= 0 then return U.depleted(scene, member) end
             return result(damage_result(state, hp_start, t0, "damaged"))
         else
             -- Same element dealt 0 after dealing damage earlier in this frame: target hit an HP lock / invulnerability threshold.
@@ -3942,7 +3959,7 @@ function M.burst_kill(scene, member, max_hits, keep_flash, allow_special, log, b
             if batch then combine() end
             flush_battle_info(scene)
             log_burst(after, attempts)
-            return depleted(scene, member)
+            return U.depleted(scene, member)
         end
         i = i + 1
     end
@@ -3975,7 +3992,7 @@ function M.weaken_for_catch(scene, member, gentle, log, batch_deadline, max_hits
     if not hero then return unavailable end
     local hero_eid, hcfg, hero_skill_id, hero_sp, scale = hero.id, hero.cfg, hero.skill_id, hero.sp, hero.capture_scale
     local ap = member.ap
-    local hp = g.invoke(ap, "get_TotalHp", none)
+    local hp = g.invoke(ap, "get_TotalHp", CFG.none)
     local max_hp = member.max_hp
     if not max_hp or max_hp <= 0 or hp > max_hp then return "unsafe" end
     -- Respect the actual catch threshold even if the game has not updated
@@ -3984,13 +4001,13 @@ function M.weaken_for_catch(scene, member, gentle, log, batch_deadline, max_hits
     local function stop_reason(cur)
         if cur <= 0 or not member.data then return "unsafe" end
         local reject = M.check_catch_reject(scene, member.data)
-        if reject == catch_reject_none then return "ready" end
-        if reject ~= catch_reject_hp_above or cur <= stop_hp then return "unsafe" end
+        if reject == CFG.catch_reject_none then return "ready" end
+        if reject ~= CFG.catch_reject_hp_above or cur <= stop_hp then return "unsafe" end
     end
     local stopped = stop_reason(hp)
     if stopped then return stopped end
 
-    local deadline = deadline_for(scene, t0, weaken_time_budget, batch_deadline)
+    local deadline = U.deadline_for(scene, t0, CFG.weaken_time_budget, batch_deadline)
     if deadline_reached(scene, deadline) then return "probing" end
     local hit_limit = math.min(max_hits or M.kill_burst_hits, gentle and 8 or M.kill_burst_hits)
     local budget, wait = hit_budget(scene, t0, member.is_boss and hp, state, hero_eid, hit_limit)
@@ -4034,9 +4051,9 @@ function M.weaken_for_catch(scene, member, gentle, log, batch_deadline, max_hits
             if attempts == 0 then return "probing" end
             break
         end
-        local cur = g.invoke(ap, "get_TotalHp", none)
+        local cur = g.invoke(ap, "get_TotalHp", CFG.none)
         if stop_reason(cur) then break end
-        local hit = choose_capture_hit(hits, cur, stop_hp, max_hp, ranked)
+        local hit = U.choose_capture_hit(hits, cur, stop_hp, max_hp, ranked)
         if not hit then
             if attempts == 0 then return "unsafe" end
             break
@@ -4047,7 +4064,7 @@ function M.weaken_for_catch(scene, member, gentle, log, batch_deadline, max_hits
         if i == 1 and hero.testing then
             state.trials_left, state.trial_hero = state.trials_left - 1, hero_eid
         end
-        local after = g.invoke(ap, "get_TotalHp", none)
+        local after = g.invoke(ap, "get_TotalHp", CFG.none)
         if after < cur then
             unflushed = unflushed + 1
             local dealt = cur - after
@@ -4067,7 +4084,7 @@ function M.weaken_for_catch(scene, member, gentle, log, batch_deadline, max_hits
             remember_hit(scene, hero_eid, hit.id, hit.sid, dealt, after)
             if hit.id == ranked and measure_strike(state, hero_eid, hit.id, dealt, after - stop_hp,
                 2 * M.kill_burst_hits) then break end
-            if unflushed >= flush_every_hits then
+            if unflushed >= CFG.flush_every_hits then
                 flush_battle_info(scene)
                 unflushed = 0
             end
@@ -4080,7 +4097,7 @@ function M.weaken_for_catch(scene, member, gentle, log, batch_deadline, max_hits
         end
     end
     if batch and attempts > 0 then merge_batch(scene, state, batch, member.entity_id, log) end
-    local hp_after = g.invoke(ap, "get_TotalHp", none)
+    local hp_after = g.invoke(ap, "get_TotalHp", CFG.none)
     if hp_after < hp then flush_battle_info(scene) end
     if initial_misses and member.weaken_logged and t0 then
         local mode = batch and not state.text_retry_at and not scene.kibo_combine_failed
@@ -4096,7 +4113,7 @@ function M.weaken_for_catch(scene, member, gentle, log, batch_deadline, max_hits
 end
 
 -- Star-Knot card selection: follow kogyoku.capture's special_card_priority + shiny_prismatic + fallback_hand_card.
-local card_default_names = {
+CFG.card_default_names = {
     [1000001] = "普通星结卡", [1000002] = "奇特星结卡", [1000003] = "珍贵星结卡", [1000004] = "闪耀星结卡",
     [1000005] = "鎏光星结卡", [1000006] = "卓然星结卡", [1000007] = "精美星结卡", [1000008] = "出众星结卡",
     [1000009] = "无瑕星结卡", [1000091] = "幻彩星结卡",
@@ -4104,19 +4121,19 @@ local card_default_names = {
 
 function M.best_catch_card(scene, card_opts, special_type)
     local g = scene.g
-    local bag = g.invoke(scene.world, "get_BagMgr", none)
-    local balls = bag and g.invoke(bag, "GetAllCapturePetBall", none)
+    local bag = g.invoke(scene.world, "get_BagMgr", CFG.none)
+    local balls = bag and g.invoke(bag, "GetAllCapturePetBall", CFG.none)
     if not balls then return nil end
     local pcm_cls = find_class(scene, "kibo_pcm_cls", "Lens.Gameplay.Modules.BigWorld", "PetCatchManager")
-    local cnt = g.invoke(balls, "get_Count", none) or 0
+    local cnt = g.invoke(balls, "get_Count", CFG.none) or 0
     local cards_map, by_id = {}, {}
     for i = 0, cnt - 1 do
-        local b = g.invoke(balls, "get_Item", int_arg, i)
+        local b = g.invoke(balls, "get_Item", CFG.int_arg, i)
         if b then
             local num = g.get(b, "num") or 0
             local id = g.get(b, "id")
             if type(id) == "number" and id > 0 and num > 0 then
-                local bt = pcm_cls and g.invoke(pcm_cls, "GetBallTypeByItemId", uint_arg, id)
+                local bt = pcm_cls and g.invoke(pcm_cls, "GetBallTypeByItemId", CFG.uint_arg, id)
                 if bt and bt > 0 then
                     local q = g.get(b, "quality")
                     local name = g.get(b, "name")
@@ -4126,7 +4143,7 @@ function M.best_catch_card(scene, card_opts, special_type)
                         num = num,
                         quality = q,
                         ball_type = bt,
-                        name = (type(name) == "string" and name ~= "") and name or (card_default_names[id] or ("星结卡#" .. tostring(id))),
+                        name = (type(name) == "string" and name ~= "") and name or (CFG.card_default_names[id] or ("星结卡#" .. tostring(id))),
                     }
                 end
             end
@@ -4159,24 +4176,24 @@ return false
 function M.pet_count(scene)
     if not scene or not scene.g or not scene.world then return nil end
     local g = scene.g
-    local ok_pm, pmgr = pcall(g.invoke, scene.world, "get_petMgr", none)
+    local ok_pm, pmgr = pcall(g.invoke, scene.world, "get_petMgr", CFG.none)
     if not ok_pm or not pmgr then return nil end
-    local ok_cnt, cnt = pcall(g.invoke, pmgr, "GetPetListCount", none)
+    local ok_cnt, cnt = pcall(g.invoke, pmgr, "GetPetListCount", CFG.none)
     return (ok_cnt and type(cnt) == "number") and cnt or nil
 end
 
 function M.pet_box_full(scene, force)
     if not scene or not scene.g or not scene.world then return false end
     local g = scene.g
-    local ok_pm, pmgr = pcall(g.invoke, scene.world, "get_petMgr", none)
+    local ok_pm, pmgr = pcall(g.invoke, scene.world, "get_petMgr", CFG.none)
     local pet_count
     if ok_pm and pmgr then
-        local ok_can, can_catch = pcall(g.invoke, pmgr, "CheckCanCatchPet", none)
+        local ok_can, can_catch = pcall(g.invoke, pmgr, "CheckCanCatchPet", CFG.none)
         if ok_can and can_catch == false then
             scene.kibo_box_full_cache = nil
             return true
         end
-        local ok_cnt, cnt = pcall(g.invoke, pmgr, "GetPetListCount", none)
+        local ok_cnt, cnt = pcall(g.invoke, pmgr, "GetPetListCount", CFG.none)
         if ok_cnt and type(cnt) == "number" then
             pet_count = cnt
         end
@@ -4184,7 +4201,7 @@ function M.pet_box_full(scene, force)
     local now = now_sec(scene)
     local cache = not force and scene.kibo_box_full_cache
     if cache and pet_count ~= nil and cache.pet_count == pet_count
-        and (not now or not cache.at or (now - cache.at) < pet_box_cache_ttl) then
+        and (not now or not cache.at or (now - cache.at) < CFG.pet_box_cache_ttl) then
         return cache.full
     end
     local ok_lua, full = pcall(run_game_lua, scene, pet_box_full_lua, "@KogyokuCapture/kibo-box-full")
@@ -4209,13 +4226,13 @@ end
 function M.has_catch_count(scene, mdata)
     if not mdata then return true end
     local g = scene.g
-    local ok_nc, not_catchable = pcall(g.invoke, mdata, "NotCanBePetcatchType", none)
+    local ok_nc, not_catchable = pcall(g.invoke, mdata, "NotCanBePetcatchType", CFG.none)
     if ok_nc and not_catchable == true then return false end
-    local ok_ct, catch_type = pcall(g.invoke, mdata, "get_CatchType", none)
+    local ok_ct, catch_type = pcall(g.invoke, mdata, "get_CatchType", CFG.none)
     if not ok_ct or type(catch_type) ~= "number" then return true end
-    local ok_p, pcm = pcall(g.invoke, scene.world, "get_PetCatchManagerMgr", none)
+    local ok_p, pcm = pcall(g.invoke, scene.world, "get_PetCatchManagerMgr", CFG.none)
     if not ok_p or not pcm then return true end
-    local ok_hm, has_cnt = pcall(g.invoke, pcm, "HasMythicalBeastPetCatchCount", catch_type_sig, catch_type)
+    local ok_hm, has_cnt = pcall(g.invoke, pcm, "HasMythicalBeastPetCatchCount", CFG.catch_type_sig, catch_type)
     if ok_hm and has_cnt == false then return false end
     return true
 end
@@ -4225,8 +4242,8 @@ function M.check_catch_reject(scene, mdata)
     if not pcm_cls or not mdata then return -1 end
     -- A type restriction or exhausted weekly count can be masked by
     -- another rejection (including high HP). Check the instance first.
-    if not M.has_catch_count(scene, mdata) then return catch_reject_mythical_limit end
-    return read_call(scene.g, pcm_cls, "CheckCatchRejectReason", reject_sig, mdata) or -1
+    if not M.has_catch_count(scene, mdata) then return CFG.catch_reject_mythical_limit end
+    return read_call(scene.g, pcm_cls, "CheckCatchRejectReason", CFG.reject_sig, mdata) or -1
 end
 
 local request_card_lua = [[
@@ -4256,11 +4273,11 @@ return true
 ]]
 
 function M.request_catch_card(scene, item_id)
-    return run_game_lua(scene, request_card_lua:format(catch_state_key, item_id), "@KogyokuCapture/kibo-catch-card") == true
+    return run_game_lua(scene, request_card_lua:format(CFG.catch_state_key, item_id), "@KogyokuCapture/kibo-catch-card") == true
 end
 
 function M.poll_catch_card(scene)
-    local raw = run_game_lua(scene, poll_card_lua:format(catch_state_key), "@KogyokuCapture/kibo-catch-poll")
+    local raw = run_game_lua(scene, poll_card_lua:format(CFG.catch_state_key), "@KogyokuCapture/kibo-catch-poll")
     if not raw or raw == "pending" then return "pending" end
     local err_s, key_s = tostring(raw):match("^([^|]+)|([^|]+)$")
     local err, key = tonumber(err_s) or -1, tonumber(key_s) or 0
@@ -4269,46 +4286,46 @@ function M.poll_catch_card(scene)
 end
 
 function M.clear_catch_card(scene)
-    pcall(run_game_lua, scene, clear_card_lua:format(catch_state_key), "@KogyokuCapture/kibo-catch-clear")
+    pcall(run_game_lua, scene, clear_card_lua:format(CFG.catch_state_key), "@KogyokuCapture/kibo-catch-clear")
 end
 
 function M.hit_catch_monster(scene, handle, ball_type, catch_key)
     local g = scene.g
-    local pcm = g.invoke(scene.world, "get_PetCatchManagerMgr", none)
+    local pcm = g.invoke(scene.world, "get_PetCatchManagerMgr", CFG.none)
     if not pcm then return "no_manager" end
-    local res = g.invoke(pcm, "OnBulletHitMonster", hit_monster_sig, handle, ball_type, catch_key)
+    local res = g.invoke(pcm, "OnBulletHitMonster", CFG.hit_monster_sig, handle, ball_type, catch_key)
     if res == 0 then return "accepted" end
-    pcall(g.invoke, pcm, "SendBackCatchCard", refund_sig, ball_type, catch_key)
+    pcall(g.invoke, pcm, "SendBackCatchCard", CFG.refund_sig, ball_type, catch_key)
     return "rejected", res
 end
 
 function M.refund_catch_card(scene, ball_type, catch_key)
     local g = scene.g
-    local pcm = g.invoke(scene.world, "get_PetCatchManagerMgr", none)
+    local pcm = g.invoke(scene.world, "get_PetCatchManagerMgr", CFG.none)
     if pcm and ball_type and catch_key and catch_key > 0 then
-        pcall(g.invoke, pcm, "SendBackCatchCard", refund_sig, ball_type, catch_key)
+        pcall(g.invoke, pcm, "SendBackCatchCard", CFG.refund_sig, ball_type, catch_key)
     end
 end
 
 function M.is_catching(scene, handle)
     local g = scene.g
-    local pcm = g.invoke(scene.world, "get_PetCatchManagerMgr", none)
+    local pcm = g.invoke(scene.world, "get_PetCatchManagerMgr", CFG.none)
     if not pcm or not handle then return false end
-    return g.invoke(pcm, "IsTargetPerforming", handle_arg, handle) == true
+    return g.invoke(pcm, "IsTargetPerforming", CFG.handle_arg, handle) == true
 end
 
-local function dict_int_lookup(g, dict, key)
+function U.dict_int_lookup(g, dict, key)
     if not dict or type(key) ~= "number" or key <= 0 then return false, nil end
-    local ok_has, has = pcall(g.invoke, dict, "ContainsKey", int_arg, key)
+    local ok_has, has = pcall(g.invoke, dict, "ContainsKey", CFG.int_arg, key)
     if not ok_has or has ~= true then return false, nil end
-    local ok_val, val = pcall(g.invoke, dict, "get_Item", int_arg, key)
+    local ok_val, val = pcall(g.invoke, dict, "get_Item", CFG.int_arg, key)
     if not ok_val then return false, nil end
     return true, val
 end
 
-local function collection_non_empty(g, col)
+function U.collection_non_empty(g, col)
     if not col then return false end
-    local ok_c, cnt = pcall(g.invoke, col, "get_Count", none)
+    local ok_c, cnt = pcall(g.invoke, col, "get_Count", CFG.none)
     return ok_c and type(cnt) == "number" and cnt > 0
 end
 
@@ -4318,7 +4335,7 @@ function M.catch_state(scene, handle, entity_id)
         return performing and "performing" or "idle", performing
     end
     local g = scene.g
-    local ok_pcm, pcm = pcall(g.invoke, scene.world, "get_PetCatchManagerMgr", none)
+    local ok_pcm, pcm = pcall(g.invoke, scene.world, "get_PetCatchManagerMgr", CFG.none)
     if not ok_pcm or not pcm then
         return performing and "performing" or "idle", performing
     end
@@ -4327,19 +4344,19 @@ function M.catch_state(scene, handle, entity_id)
     local ok_po, po_set = pcall(g.get, pcm, "m_realTimePendingPlayOverSet")
     local ok_pc, pc_dict = pcall(g.get, pcm, "m_realTimePendingCatchDict")
     local busy = performing
-        or (ok_po and collection_non_empty(g, po_set))
-        or (ok_pc and collection_non_empty(g, pc_dict))
+        or (ok_po and U.collection_non_empty(g, po_set))
+        or (ok_pc and U.collection_non_empty(g, pc_dict))
     if type(entity_id) == "number" and entity_id > 0 then
         local ok_gd, guid_dict = pcall(g.get, pcm, "m_realTimeEntityToPetGuidDict")
         if ok_gd and guid_dict then
-            local has_guid, pguid = dict_int_lookup(g, guid_dict, entity_id)
+            local has_guid, pguid = U.dict_int_lookup(g, guid_dict, entity_id)
             if has_guid and pguid ~= nil and pguid ~= 0 and tostring(pguid) ~= "0" then
                 return "succeeded", busy
             end
         end
         local ok_sc, succ_dict = pcall(g.get, pcm, "m_performSuccessCache")
         if ok_sc and succ_dict then
-            local has_succ, succ = dict_int_lookup(g, succ_dict, entity_id)
+            local has_succ, succ = U.dict_int_lookup(g, succ_dict, entity_id)
             if has_succ and succ == true then
                 return "succeeded", busy
             end
@@ -4349,7 +4366,7 @@ function M.catch_state(scene, handle, entity_id)
     if type(entity_id) == "number" and entity_id > 0 then
         local ok_sc, succ_dict = pcall(g.get, pcm, "m_performSuccessCache")
         if ok_sc and succ_dict then
-            local has_succ, succ = dict_int_lookup(g, succ_dict, entity_id)
+            local has_succ, succ = U.dict_int_lookup(g, succ_dict, entity_id)
             if has_succ and succ == false then
                 return "failed", false
             end
@@ -4362,16 +4379,16 @@ function M.dismiss_pet_reward(scene)
     local g = scene.g
     local ui = scene.ui or find_class(scene, "ui", "Azur.Gameplay.UI", "UIManager")
     if not ui then return false end
-    if g.invoke(ui, "IsPageShowed", str_arg, "pageGetPet") then
+    if g.invoke(ui, "IsPageShowed", CFG.str_arg, "pageGetPet") then
         run_game_lua(scene, [[L_UI:close("pageGetPet"); return true]], "@KogyokuCapture/close-get-pet")
         return true, "pageGetPet"
     end
-    if g.invoke(ui, "IsPageShowed", str_arg, "pageReward") then
+    if g.invoke(ui, "IsPageShowed", CFG.str_arg, "pageReward") then
         run_game_lua(scene, [[L_UI:close("pageReward"); return true]], "@KogyokuCapture/close-kibo-reward")
         return true, "pageReward"
     end
-    for _, pname in ipairs(diff_popup_pages) do
-        local ok_s, showed = pcall(g.invoke, ui, "IsPageShowed", str_arg, pname)
+    for _, pname in ipairs(CFG.diff_popup_pages) do
+        local ok_s, showed = pcall(g.invoke, ui, "IsPageShowed", CFG.str_arg, pname)
         if ok_s and showed == true then
             pcall(run_game_lua, scene,
                 string.format([=[if L_UI and L_UI.close then pcall(function() L_UI:close(%q) end) end; return true]=], pname),
@@ -4389,7 +4406,7 @@ function M.in_battle(scene)
     local bm = find_class(scene, "kibo_battle_mgr", "Lens.Gameplay.Modules.BigWorld", "BattleManager")
     if bm then
         for _, method in ipairs({"IsInFieldBattle", "IsInBossBattle", "IsInKiBoBattle", "IsBossFight"}) do
-            local ok, val = pcall(g.invoke, bm, method, none)
+            local ok, val = pcall(g.invoke, bm, method, CFG.none)
             if ok and val == true then return true, method end
         end
         local ok_c, center = pcall(g.get, bm, "battleNormalCenter")
@@ -4398,60 +4415,60 @@ function M.in_battle(scene)
             if ok_bc and type(bc) == "number" and bc > 0 then return true, "battleCount" end
             local ok_sf, sf = pcall(g.get, center, "curSpecialFieldEntityId")
             if ok_sf and type(sf) == "number" and sf ~= 0 then return true, "specialField" end
-            local ok_gc, gc = pcall(g.invoke, center, "get_inBattleGroupCount", none)
+            local ok_gc, gc = pcall(g.invoke, center, "get_inBattleGroupCount", CFG.none)
             if ok_gc and type(gc) == "number" and gc > 0 then return true, "battleGroup" end
-            local ok_sw, sw = pcall(g.invoke, center, "get_isInSwtichBattle", none)
+            local ok_sw, sw = pcall(g.invoke, center, "get_isInSwtichBattle", CFG.none)
             if ok_sw and sw == true then return true, "switchBattle" end
-            local ok_ex, ex = pcall(g.invoke, center, "get_isExitingBattle", none)
+            local ok_ex, ex = pcall(g.invoke, center, "get_isExitingBattle", CFG.none)
             if ok_ex and ex == true then return true, "exitingBattle" end
         end
         local ok_rg, graph = pcall(g.get, bm, "relationGraph")
         if ok_rg and graph then
-            local ok_el, enemies = pcall(g.invoke, graph, "GetMyPlayerEnemyList", none)
+            local ok_el, enemies = pcall(g.invoke, graph, "GetMyPlayerEnemyList", CFG.none)
             if ok_el and enemies then
-                local ok_cnt, cnt = pcall(g.invoke, enemies, "get_Count", none)
+                local ok_cnt, cnt = pcall(g.invoke, enemies, "get_Count", CFG.none)
                 if ok_cnt and type(cnt) == "number" and cnt > 0 then return true, "enemyList" end
             end
         end
     end
-    local ok_ui, ui_battle = pcall(g.invoke, scene.world, "get_UIBattleDataMgr", none)
+    local ok_ui, ui_battle = pcall(g.invoke, scene.world, "get_UIBattleDataMgr", CFG.none)
     if ok_ui and ui_battle then
         local ok_md, mdict = pcall(g.get, ui_battle, "_monsterEntityDict")
         if ok_md and mdict then
-            local ok_cnt, cnt = pcall(g.invoke, mdict, "get_Count", none)
+            local ok_cnt, cnt = pcall(g.invoke, mdict, "get_Count", CFG.none)
             if ok_cnt and type(cnt) == "number" and cnt > 0 then return true, "uiBattle" end
         end
     end
-    local ok_hud, hud = pcall(g.invoke, scene.world, "get_SpecialMonsterHudManager", none)
+    local ok_hud, hud = pcall(g.invoke, scene.world, "get_SpecialMonsterHudManager", CFG.none)
     if ok_hud and hud then
         local ok_t, tips = pcall(g.get, hud, "m_MainScreenTipsInBattle")
         if ok_t and tips == true then return true, "hudTips" end
     end
-    local ok_pm, pm = pcall(g.invoke, scene.world, "get_playerMgr", none)
-    local ok_pd, pd = ok_pm and pm and pcall(g.invoke, pm, "get_myPlayerData", none) or false, nil
+    local ok_pm, pm = pcall(g.invoke, scene.world, "get_playerMgr", CFG.none)
+    local ok_pd, pd = ok_pm and pm and pcall(g.invoke, pm, "get_myPlayerData", CFG.none) or false, nil
     if ok_pd and pd then
-        local ok_pe, player = pcall(g.invoke, pd, "get_playerEntity", none)
+        local ok_pe, player = pcall(g.invoke, pd, "get_playerEntity", CFG.none)
         if ok_pe and player then
-            local ok_v, valid = pcall(g.invoke, player, "IsValid", none)
+            local ok_v, valid = pcall(g.invoke, player, "IsValid", CFG.none)
             if ok_v and valid == true then
                 if bm then
-                    local ok_ib, ib = pcall(g.invoke, bm, "IsInBattle", handle_arg, player)
+                    local ok_ib, ib = pcall(g.invoke, bm, "IsInBattle", CFG.handle_arg, player)
                     if ok_ib and ib == true then return true, "playerInBattle" end
                 end
-                local ok_ent, ent = pcall(g.invoke, player, "get_entity", none)
+                local ok_ent, ent = pcall(g.invoke, player, "get_entity", CFG.none)
                 if ok_ent and ent then
                     local ok_d, data = pcall(g.get, ent, "data")
                     if ok_d and data then
-                        local ok_st, st = pcall(g.invoke, data, "get_isInBattleSwtichState", none)
+                        local ok_st, st = pcall(g.invoke, data, "get_isInBattleSwtichState", CFG.none)
                         if ok_st and st == true then return true, "playerBattleState" end
                     end
-                    local ok_sd, sdict = pcall(g.invoke, ent, "get_m_systemDict", none)
+                    local ok_sd, sdict = pcall(g.invoke, ent, "get_m_systemDict", CFG.none)
                     local bcs_cls = find_class(scene, "kibo_bcs_cls", "Lens.Gameplay.Modules.BigWorld", "BattleControlSystem")
                     local bcs_key = bcs_cls and g.reflection_type and g.reflection_type(bcs_cls) or nil
                     if ok_sd and sdict and bcs_key then
-                        local ok_has, has = pcall(g.invoke, sdict, "ContainsKey", sys_type_arg, bcs_key)
+                        local ok_has, has = pcall(g.invoke, sdict, "ContainsKey", CFG.sys_type_arg, bcs_key)
                         if ok_has and has == true then
-                            local ok_ctrl, ctrl = pcall(g.invoke, sdict, "get_Item", sys_type_arg, bcs_key)
+                            local ok_ctrl, ctrl = pcall(g.invoke, sdict, "get_Item", CFG.sys_type_arg, bcs_key)
                             if ok_ctrl and ctrl then
                                 local ok_cb, cb = pcall(g.get, ctrl, "isInBattle")
                                 if ok_cb and cb == true then return true, "battleControl" end
@@ -4461,11 +4478,11 @@ function M.in_battle(scene)
                 end
             end
         end
-        local ok_mc, main = pcall(g.invoke, pd, "GetPlayerMainControl", bool_arg, false)
+        local ok_mc, main = pcall(g.invoke, pd, "GetPlayerMainControl", CFG.bool_arg, false)
         if ok_mc and main and bm then
-            local ok_mv, mvalid = pcall(g.invoke, main, "IsValid", none)
+            local ok_mv, mvalid = pcall(g.invoke, main, "IsValid", CFG.none)
             if ok_mv and mvalid == true then
-                local ok_ib, ib = pcall(g.invoke, bm, "IsInBattle", handle_arg, main)
+                local ok_ib, ib = pcall(g.invoke, bm, "IsInBattle", CFG.handle_arg, main)
                 if ok_ib and ib == true then return true, "mainInBattle" end
             end
         end
@@ -4570,7 +4587,7 @@ function M.request_world_difficulty(scene, map_id, target_lv)
     map_id = math.floor(tonumber(map_id) or 0)
     target_lv = math.floor(tonumber(target_lv) or 0)
     if map_id <= 0 or target_lv <= 0 then return false, "bad_args" end
-    local ok, res = pcall(run_game_lua, scene, diff_req_lua:format(diff_state_key, map_id, target_lv),
+    local ok, res = pcall(run_game_lua, scene, diff_req_lua:format(CFG.diff_state_key, map_id, target_lv),
         "@KogyokuCapture/diff-req")
     if ok and res == "ok" then return true end
     return false, tostring(res or "lua_error")
@@ -4579,7 +4596,7 @@ end
 function M.poll_world_difficulty(scene, map_id, target_lv)
     map_id = math.floor(tonumber(map_id) or 0)
     target_lv = math.floor(tonumber(target_lv) or 0)
-    local ok, raw = pcall(run_game_lua, scene, diff_poll_lua:format(diff_state_key, map_id, target_lv),
+    local ok, raw = pcall(run_game_lua, scene, diff_poll_lua:format(CFG.diff_state_key, map_id, target_lv),
         "@KogyokuCapture/diff-poll")
     if not ok or type(raw) ~= "string" then return "pending", 0 end
     local kind, a, b = raw:match("^([^|]+)|([^|]*)|?(.*)$")
@@ -4591,7 +4608,7 @@ end
 
 function M.clear_world_difficulty(scene)
     if not scene or not scene.g then return end
-    pcall(run_game_lua, scene, clear_card_lua:format(diff_state_key), "@KogyokuCapture/diff-clear")
+    pcall(run_game_lua, scene, clear_card_lua:format(CFG.diff_state_key), "@KogyokuCapture/diff-clear")
 end
 
 local transit_helper_lua = [=[
@@ -4747,9 +4764,9 @@ function M.transfer_map(scene, city_id)
     return false, tostring(res or "lua_error")
 end
 
-M.catch_reject_none = catch_reject_none
-M.catch_reject_hp_above = catch_reject_hp_above
-M.catch_reject_mythical_limit = catch_reject_mythical_limit
+M.catch_reject_none = CFG.catch_reject_none
+M.catch_reject_hp_above = CFG.catch_reject_hp_above
+M.catch_reject_mythical_limit = CFG.catch_reject_mythical_limit
 
 function M.ready(scene) return collect_actions.ready(scene) end
 function M.swimming(scene) return collect_actions.swimming(scene) end
