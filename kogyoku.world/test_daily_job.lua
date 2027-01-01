@@ -92,4 +92,16 @@ local eff6 = dj.wrap_ctx(ctx, {
 local acts6 = dj.resolve_world_actions(eff6)
 assert(#acts6 == 0)
 
+-- 已写终态回执的旧 job_id 即使未超过 2 小时也不应被重启/重载重放
+local st = dj.new_state()
+assert(dj.write_result(st, ctx, "daily_20261230_wld1", "done", "", "已完成", "已完成", "") == true)
+assert(dj.poll_file(ctx, "") == nil)
+-- 换新 job_id 时仍可正常接单
+files["daily_job.ini"] = "[job]\nid=daily_20261230_wld2\naction=start\ncreated_at=1798600190\n"
+local job2 = dj.poll_file(ctx, "")
+assert(job2 and job2.id == "daily_20261230_wld2")
+-- 超过 2 小时的过期任务应忽略
+files["daily_job.ini"] = "[job]\nid=daily_20261230_stale\naction=start\ncreated_at=1798500000\n"
+assert(dj.poll_file(ctx, "") == nil)
+
 print("PASS test_daily_job (kogyoku.world)")

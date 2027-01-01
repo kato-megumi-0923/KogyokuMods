@@ -120,6 +120,23 @@ local function poll_settings_job(ctx)
   }
 end
 
+local function unescape_json_str(s)
+  return (tostring(s or ""):gsub('\\(["\\/])', "%1"))
+end
+
+local function is_job_terminal_in_result(ctx, job_id)
+  if not ctx or type(ctx.read_state) ~= "function" then return false end
+  if type(job_id) ~= "string" or job_id == "" then return false end
+  local ok, raw = pcall(ctx.read_state, RESULT_FILE)
+  if not ok or type(raw) ~= "string" or raw == "" then return false end
+  local rid = raw:match('"job_id"%s*:%s*"([^"]*)"')
+  local rstate = raw:match('"state"%s*:%s*"([^"]*)"')
+  if not rid or not rstate then return false end
+  if unescape_json_str(rid) ~= job_id then return false end
+  rstate = rstate:lower()
+  return rstate == "done" or rstate == "stopped" or rstate == "error"
+end
+
 function M.poll_file(ctx, active_job_id)
   if not ctx then return nil end
   local job = poll_settings_job(ctx)
@@ -130,10 +147,15 @@ function M.poll_file(ctx, active_job_id)
     end
   end
   if not job then return nil end
-  if job.id ~= active_job_id and job.created_at > 0 then
-    local now = host_now(ctx)
-    if now > 0 and (now - job.created_at) > MAX_STALE_SEC then
+  if job.id ~= active_job_id then
+    if job.action == "start" and is_job_terminal_in_result(ctx, job.id) then
       return nil
+    end
+    if job.created_at > 0 then
+      local now = host_now(ctx)
+      if now > 0 and (now - job.created_at) > MAX_STALE_SEC then
+        return nil
+      end
     end
   end
   return job

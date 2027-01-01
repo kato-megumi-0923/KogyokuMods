@@ -70,4 +70,12 @@ assert(writes == 1)
 assert(dj.write_result(st, ctx, "daily_20261230_abcd", "done", "", "完成", "已抓 5 只", "") == true)
 assert(writes == 2)
 
+-- 5. 已写入终态回执的同 job_id 即使未超时也不应被重启/重载重放
+files["daily_job.ini"] = "[job]\nid=daily_20261230_abcd\naction=start\ncreated_at=1798600090\n"
+assert(dj.poll_file(ctx, "") == nil)
+-- 新 job_id 可正常接单
+files["daily_job.ini"] = "[job]\nid=daily_20261230_efgh\naction=start\ncreated_at=1798600095\n"
+local job_next = dj.poll_file(ctx, "")
+assert(job_next and job_next.id == "daily_20261230_efgh")
+
 print("PASS test_daily_job (kogyoku.capture)")
