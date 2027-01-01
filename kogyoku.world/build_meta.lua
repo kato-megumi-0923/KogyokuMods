@@ -2,6 +2,6 @@
 return {
   id = "kogyoku.world",
   version = "1.1.4",
-  sha8 = "46921397",
-  full = "1.1.4+46921397",
+  sha8 = "a213d506",
+  full = "1.1.4+a213d506",
 }

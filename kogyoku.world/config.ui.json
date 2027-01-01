@@ -244,6 +244,19 @@
       "when": { "ui_section": ["daily", "gather", "explore"] }
     },
     {
+      "key": "battle_strategy",
+      "type": "select",
+      "group": "进战处理",
+      "label": "遭遇战斗时的处理方式",
+      "description": "安全脱战（推荐）：不注入任何战斗伤害，进战立即远距传送至安全点甩掉仇恨并继续收集，被拉进战的点位放到末尾复核 1 次；极速清怪：优先清理普通拉仇恨怪物（始终保护特殊奇波），单怪超过 3.5 秒或无目标时自动转远距传送脱战。运行中切换即时生效。",
+      "default": "escape",
+      "options": [
+        { "value": "escape", "label": "安全脱战（不打怪 · 推荐）" },
+        { "value": "kill", "label": "极速清怪（超时转脱战）" }
+      ],
+      "when": { "ui_section": ["daily", "gather", "explore"] }
+    },
+    {
       "key": "explore_wumi",
       "type": "checkbox",
       "group": "探索采集目标",

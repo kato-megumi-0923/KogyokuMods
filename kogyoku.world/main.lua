@@ -6,7 +6,7 @@
 local startup = {
     "stars", "exploration_points", "playable_chests", "object_cache", "egg_filter",
     "world", "icons", "hud", "map", "object_query", "visibility", "collect_placement",
-    "collect_actions", "collect_combat", "gather_catalog", "cross_world"
+    "collect_actions", "collect_combat", "collect_battle", "gather_catalog", "cross_world"
 }
 local daily_job = require("daily_job")
 local modules, step, revision, loaded_this_tick, context = {}
@@ -527,13 +527,12 @@ end
 local function update_collection(ctx, dt)
     if not collector.api then return end
     local collection = scene and scene.collection
-    local gathering = collector.running and collector.mode.options.gather
     local in_world = scene and scene.mode == "world"
-    local in_battle = gathering and in_world and visibility.in_battle(scene)
+    local in_battle = collector.running and in_world and visibility.in_battle(scene)
     local allowed = in_world and scene.collect_allowed and not in_battle
     if collection then collection.mode, collection.in_battle = scene.mode, not not in_battle end
     local pause_reason = scene and (scene.mode == "story" and "剧情播放中" or scene.mode == "map" and "大地图已打开"
-        or (gathering and "等待世界界面" or "等待世界界面或战斗结束"))
+        or (in_battle and "战斗中" or "等待世界界面"))
     collector.api.tick(collector, ctx, collection, dt, allowed, pause_reason)
     if not collection then return end
     if not collector.running then collection.gather_points = nil end

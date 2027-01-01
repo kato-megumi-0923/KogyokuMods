@@ -948,15 +948,16 @@ function M.escape_battle(scene, origin, away_from, search)
     local dist = math.sqrt(dx * dx + dz * dz)
     local ux, uz = 1, 0
     if dist > 0.01 then ux, uz = dx / dist, dz / dist end
-    local escape_dist = 50
-    local min_sep_sq = 40 * 40
-    local anchor = {x = threat.x + ux * escape_dist, y = start.y, z = threat.z + uz * escape_dist}
     local plan_search = type(search) == "table" and search or {}
+    local escape_dist = plan_search.escape_dist or 95
+    local min_sep = plan_search.min_sep or 75
+    local min_sep_sq = min_sep * min_sep
+    local anchor = {x = threat.x + ux * escape_dist, y = start.y, z = threat.z + uz * escape_dist}
     local info = {
         require_ground = true,
-        range = 35,
+        range = 40,
         standoff = 0.5,
-        standoff_rings = {6, 14, 24, 32},
+        standoff_rings = {6, 16, 28, 40},
         max_above = 30,
         max_below = 40,
         accept_position = function(x, _, z)

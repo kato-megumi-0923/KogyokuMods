@@ -1,4 +1,5 @@
 local actions = require("collect_actions")
+local battle = require("collect_battle")
 local egg_filter = require("egg_filter")
 local gather_catalog = require("gather_catalog")
 local kibo_actions = require("collect_combat")
@@ -68,13 +69,6 @@ local start_interrupt_timeout = 0.25
 local settle_nudge_delay = 3
 local gather_trace_interval = 0.25
 local gather_stalled_limit, gather_resume_distance, gather_nearby_cache_margin = 3, 1, 16
-local battle_scan_range, battle_fallback_range = 65, 25
-local battle_rescan_interval = 0.25
-local battle_max_burst_hits = 12
-local battle_no_damage_timeout, battle_phase_lock_timeout, battle_probing_timeout = 2, 12, 6
-local battle_phase_lock_retry_interval = 0.2
-local special_avoid_radius, special_escape_distance = 35, 45
-local battle_escape_settle_timeout, battle_escape_max_candidates = 4, 6
 local none = {}
 -- The longest configured gathering button reaches 4 m. Elemental resources (8002)
 -- are broken from a safe standoff (6-10 m, up to 12 m) to stay outside AoE hazards.
@@ -223,14 +217,6 @@ local function kibo_scene_of(scene)
     return scene and (scene.marker_scene or scene) or nil
 end
 
-local function release_battle_escape(state)
-    local esc = state.battle_escape
-    state.battle_escape = nil
-    if esc and esc.terrain and esc.terrain.release then
-        pcall(esc.terrain.release)
-    end
-end
-
 function M.stop(state, message)
     if state.scene and state.mode and state.mode.egg_filter and state.ctx and state.ctx.log and world.egg_scan_diagnostics then
         local ok_diag, diag = pcall(world.egg_scan_diagnostics, state.scene, state.mode.egg_filter)
@@ -249,7 +235,7 @@ function M.stop(state, message)
     state.gather_trace, state.tracked_points, state.tracked_units = nil, nil, nil
     state.start_interrupt, state.start_interrupt_tried, state.start_interrupt_elapsed = nil, nil, nil
     state.airborne_elapsed, state.airborne_recovery, state.airborne_recovery_tried = nil, nil, nil
-    state.battle_clear, state.special_avoid_zones = nil, nil
+    battle.reset(state)
     state.resume_message = nil
     state.egg_drain_since = nil
     state.message = ("%s · 已收集 %d · 失败 %d"):format(message, state.done, state.failed)
@@ -263,7 +249,6 @@ function M.stop(state, message)
     state.lookahead_next_at = nil
     state.last_ghost_skip = nil
     state.slow_pause_until = nil
-    release_battle_escape(state)
     release_terrain(state)
     release_lookahead_terrain(state)
     release_attack(state)
@@ -289,7 +274,7 @@ function M.start(state, mode, scene)
     state.gather_travel_failures, state.gather_idle_since, state.gather_idle_nudged = nil, nil, nil
     state.start_interrupt, state.start_interrupt_tried, state.start_interrupt_elapsed = true, nil, 0
     state.airborne_elapsed, state.airborne_recovery, state.airborne_recovery_tried = 0, nil, nil
-    state.battle_clear, state.battle_escape, state.special_avoid_zones = nil, nil, {}
+    battle.reset(state)
     state.budget_retry = nil
     state.tick_elapsed = 0
     state.reward_in = 0
@@ -579,27 +564,7 @@ local function gather_selectable(state, id, travelling_id)
 end
 
 local function in_special_avoid_zone(state, target)
-    local zones = state.special_avoid_zones
-    if not zones or #zones == 0 or not target or type(target.x) ~= "number" or type(target.z) ~= "number" then
-        return false
-    end
-    for i = 1, #zones do
-        local z = zones[i]
-        local dx, dz = target.x - z.x, target.z - z.z
-        if dx * dx + dz * dz <= z.r2 then return true end
-    end
-    return false
-end
-
-local function add_special_avoid_zone(state, member)
-    if not member or type(member.x) ~= "number" or type(member.z) ~= "number" then return end
-    state.special_avoid_zones = state.special_avoid_zones or {}
-    local zones = state.special_avoid_zones
-    for i = 1, #zones do
-        local dx, dz = zones[i].x - member.x, zones[i].z - member.z
-        if dx * dx + dz * dz <= 25 then return end
-    end
-    zones[#zones + 1] = {x = member.x, y = member.y or 0, z = member.z, r2 = special_avoid_radius^2}
+    return battle.in_avoid_zone(state, target)
 end
 
 local function visible_gather(state, scene, current_id, only_current, include_ready)
@@ -945,7 +910,8 @@ local function next_target(state, scene, swimming, exclude_id)
         if id ~= exclude_id and state.mode.options[target.kind] and not state.attempted[id]
             and (not state.mode.chest_type or target.chest_type == state.mode.chest_type)
             and (not state.mode.egg_filter or egg_filter.matches(state.mode.egg_filter, target, id))
-            and (target.kind ~= "gather" or (gather_allowed(state, target) and not in_special_avoid_zone(state, target))) then
+            and not in_special_avoid_zone(state, target)
+            and (target.kind ~= "gather" or gather_allowed(state, target)) then
             local distance = (target.x - x)^2 + (target.y - y)^2 + (target.z - z)^2
             -- 路由分层（数值越小优先级越高）：
             -- 非采集：确认目标(0) < 待核实蛋窝(1)
@@ -1204,415 +1170,21 @@ local function recover_nest(state, ctx, scene, current, egg_available)
     return skip_nest(state, ctx, scene, current, detail .. " · " .. tostring(reason))
 end
 
-local function format_special_label(specials)
-    local names = {}
-    local limit = math.min(#specials, 3)
-    for i = 1, limit do
-        local sp = specials[i]
-        local tag = sp.is_mythical and "神兽"
-            or (sp.special_type and sp.special_type > 0 and targets.kibo_special_label(sp.special_type))
-            or "特殊"
-        names[#names + 1] = ("【%s】(%s)"):format(sp.name or "奇波", tag)
-    end
-    return table.concat(names, "、")
-end
-
-local function far_from_threats(point, threats, min_dist_sq)
-    if not threats then return true end
-    for i = 1, #threats do
-        local t = threats[i]
-        if type(t.x) == "number" and type(t.z) == "number" then
-            local dx, dz = point.x - t.x, point.z - t.z
-            if dx * dx + dz * dz < min_dist_sq then return false end
-        end
-    end
-    return true
-end
-
-local function pick_escape_gather_target(state, scene, threats, excluded_ids)
-    local pos = world.player(scene)
-    if not pos then return nil end
-    local g = scene.g
-    local px, py, pz = g.get(pos, "x"), g.get(pos, "y"), g.get(pos, "z")
-    local min_sep_sq = special_escape_distance^2
-    local function search_pool(pool)
-        local best_id, best_target, best_d2
-        for id, target in pairs(pool) do
-            if target.kind == "gather" and not state.attempted[id]
-                and not (excluded_ids and excluded_ids[id])
-                and gather_allowed(state, target)
-                and not in_special_avoid_zone(state, target)
-                and far_from_threats(target, threats, min_sep_sq)
-                and world.gather_available(scene, id) then
-                local d2 = (target.x - px)^2 + (target.y - py)^2 + (target.z - pz)^2
-                if closer(d2, id, best_d2, best_id) then
-                    best_id, best_target, best_d2 = id, target, d2
-                end
-            end
-        end
-        if best_id then return {id = best_id, target = best_target, d2 = best_d2} end
-    end
-    if state.prioritize_tracked and state.tracked_points then
-        local tracked = search_pool(state.tracked_points)
-        if tracked then return tracked end
-    end
-    if scene.units then return search_pool(scene.units) end
-end
-
-local function start_special_escape(state, ctx, scene, threats, reason_prefix, label)
-    local current = state.current
-    local skipped_id = current and current.id or nil
-    if current then
-        state.attempted[current.id] = true
-        state.exhausted_buttons[current.id] = {permanent = true}
-        state.retry_gathers[current.id] = nil
-        state.gather_recheck[current.id] = nil
-        state.current = nil
-    end
-    release_terrain(state)
-    release_attack(state)
-    release_nudge(state)
-    for i = 1, #(threats or {}) do
-        add_special_avoid_zone(state, threats[i])
-    end
-    state.battle_clear = nil
-    if ctx and ctx.log then
-        if skipped_id then
-            ctx.log(("自动收集 · %s%s拉进战，跳过点位 %s"):format(reason_prefix, label, tostring(skipped_id)))
-        else
-            ctx.log(("自动收集 · %s%s拉进战，避让脱战"):format(reason_prefix, label))
-        end
-    end
-    release_battle_escape(state)
-    state.battle_escape = {
-        stage = "planning",
-        threats = threats,
-        label = label or "",
-        reason_prefix = reason_prefix or "特殊奇波",
-        tried = {},
-        attempts = 0,
-        search = {},
-        elapsed = 0
-    }
-end
-
-local function step_battle_escape(state, ctx, scene, dt)
-    local esc = state.battle_escape
-    if not esc then return false end
-    esc.elapsed = (esc.elapsed or 0) + dt
-
-    if esc.stage == "transfer_wait" then
-        esc.transfer_elapsed = (esc.transfer_elapsed or 0) + dt
-        local finished = esc.transfer_complete and esc.transfer_complete() == true
-        if not finished and esc.transfer_elapsed >= 0.4 then
-            local pos = world.player(scene)
-            if pos and esc.landing then
-                local point = player_coords(scene, pos)
-                local at_landing = distance_squared(point, esc.landing) <= transfer_arrival_range^2
-                local moved_away = esc.origin and distance_squared(point, esc.origin) >= gather_resume_distance^2
-                local in_progress = world.transfer_in_progress and world.transfer_in_progress(scene)
-                if at_landing and in_progress ~= true and (moved_away or esc.transfer_elapsed >= 2) then
-                    finished = true
-                end
-            end
-        end
-        if not finished and esc.transfer_elapsed < gather_timeout then
-            state.tick_in = 0
-            progress(state, "避让特殊奇波，等待脱战传送完成")
-            return true
-        end
-        local finished_cb = esc.transfer_complete
-        esc.transfer_complete = nil
-        if state.current and finished_cb and state.current.transfer_complete == finished_cb then
-            state.current.transfer_complete, state.current.transfer_started, state.current.transfer_deadline = nil, nil, nil
-            state.current.was_loading = nil
-            state.current.loading_timeout = gather_transfer_loading_timeout
-            state.current.gather_ready_deadline = state.gather_time + gather_ready_timeout
-            state.current.gather_loading_deadline = state.gather_time + gather_transfer_loading_timeout
-        end
-        if not scene.in_battle then
-            release_battle_escape(state)
-            state.tick_in = 0
-            return false
-        end
-        esc.stage, esc.settle_elapsed = "settling", 0
-        progress(state, "已避开特殊奇波，等待脱战")
-        return true
-    end
-
-    if not scene.in_battle then
-        release_battle_escape(state)
-        state.tick_in = 0
-        return false
-    end
-
-    if esc.stage == "settling" then
-        esc.settle_elapsed = (esc.settle_elapsed or 0) + dt
-        if esc.settle_elapsed >= battle_escape_settle_timeout then
-            release_battle_escape(state)
-            return true
-        end
-        progress(state, ("已跳过%s附近点位，等待脱战"):format(esc.label ~= "" and esc.label or esc.reason_prefix))
-        return true
-    end
-
-    if esc.terrain then
-        esc.terrain.elapsed = (esc.terrain.elapsed or 0) + dt
-        if esc.terrain.ready and not esc.terrain.ready() and esc.terrain.elapsed < esc.terrain.deadline then
-            state.tick_in = 0
-            progress(state, "避让特殊奇波，正在预加载脱战地形")
-            return true
-        end
-        if esc.terrain.release then pcall(esc.terrain.release) end
-        esc.terrain = nil
-    end
-
-    local pos = world.player(scene)
-    if not pos then
-        progress(state, "避让特殊奇波，等待角色位置")
-        return true
-    end
-    local origin = player_coords(scene, pos)
-
-    if not esc.candidate and esc.attempts < battle_escape_max_candidates then
-        esc.candidate = pick_escape_gather_target(state, scene, esc.threats, esc.tried)
-        esc.search = {}
-        esc.terrain_tried = nil
-    end
-
-    if esc.candidate then
-        local cand = esc.candidate
-        local d2 = distance_squared(origin, cand.target)
-        local swimming, airborne = in_water(scene), in_air(scene)
-        local nearby = not placement.should_teleport(d2, swimming, airborne)
-        local far_move = nearby and d2 > far_move_range^2
-        local search = esc.search or {}
-        esc.search = search
-        local moved, transfer_complete_fn = false, nil
-        search.on_move = function(plan, transfer_complete)
-            moved = true
-            transfer_complete_fn = transfer_complete
-            esc.origin = origin
-            esc.landing = plan and (plan.position or plan.anchor) or cand.target
-            if state.gather_recheck[cand.id] then
-                state.gather_recheck[cand.id] = nil
-                state.failed = math.max(0, state.failed - 1)
-            end
-            state.attempted[cand.id] = true
-            local next_cur = {id = cand.id, target = cand.target, elapsed = 0, retry_in = 0,
-                              in_place = false, phase = "arriving"}
-            state.current = next_cur
-            begin_gather_arrival(state, next_cur, plan, origin, transfer_complete, far_move, not nearby)
-        end
-        local move_plan, reason
-        if nearby then
-            move_plan, reason = actions.move(scene, cand.target, cand.id, search)
-        else
-            move_plan, reason = actions.teleport(scene, cand.target, cand.id, search)
-        end
-        if reason == "planning_landing" then
-            state.tick_in = 0
-            progress(state, "避让特殊奇波，正在寻找下一个安全采集点")
-            return true
-        end
-        if move_plan then
-            if not moved then search.on_move(move_plan) end
-            esc.candidate, esc.search, esc.terrain_tried = nil, {}, nil
-            if transfer_complete_fn then
-                esc.stage, esc.transfer_complete, esc.transfer_elapsed = "transfer_wait", transfer_complete_fn, 0
-                progress(state, "避让特殊奇波，等待脱战传送完成")
-            else
-                esc.stage, esc.settle_elapsed = "settling", 0
-                progress(state, "已避开特殊奇波，等待脱战")
-            end
-            return true
-        end
-        if reason == "unsafe_landing" and not esc.terrain_tried and actions.preload_terrain then
-            local release, ready = actions.preload_terrain(scene, cand.target)
-            if release then
-                esc.terrain = {release = release, ready = ready, elapsed = 0, deadline = gather_terrain_timeout}
-                esc.terrain_tried = true
-                esc.search = {}
-                state.tick_in = 0
-                progress(state, "避让特殊奇波，正在预加载脱战地形")
-                return true
-            end
-        end
-        esc.tried[cand.id] = true
-        esc.candidate, esc.search, esc.terrain_tried = nil, {}, nil
-        esc.attempts = esc.attempts + 1
-        state.tick_in = 0
-        progress(state, "避让特殊奇波，正在寻找下一个安全采集点")
-        return true
-    end
-
-    if not esc.fallback_failed and actions.escape_battle then
-        local threat = esc.threats and esc.threats[1] or origin
-        esc.fallback_search = esc.fallback_search or {use_teleport = in_water(scene) or in_air(scene)}
-        local transfer_complete_fn
-        esc.fallback_search.on_move = function(plan, transfer_complete)
-            esc.origin = origin
-            esc.landing = plan and (plan.position or plan.anchor) or nil
-            transfer_complete_fn = transfer_complete
-        end
-        local plan, reason = actions.escape_battle(scene, origin, threat, esc.fallback_search)
-        if reason == "planning_landing" then
-            state.tick_in = 0
-            progress(state, "避让特殊奇波，正在寻找安全脱战位置")
-            return true
-        end
-        if plan then
-            esc.fallback_search = nil
-            if transfer_complete_fn then
-                esc.stage, esc.transfer_complete, esc.transfer_elapsed = "transfer_wait", transfer_complete_fn, 0
-                progress(state, "避让特殊奇波，等待脱战传送完成")
-            else
-                esc.stage, esc.settle_elapsed = "settling", 0
-                progress(state, "已避开特殊奇波，等待脱战")
-            end
-            return true
-        end
-        if not esc.fallback_search.use_teleport then
-            esc.fallback_search = {use_teleport = true}
-            state.tick_in = 0
-            return true
-        end
-        esc.fallback_failed = true
-    end
-
-    progress(state, ("特殊奇波%s战斗中，已跳过点位，等待脱战"):format(esc.label))
-    return true
-end
-
-local function step_battle_clear(state, ctx, scene, dt)
-    local bc = state.battle_clear
-    if not bc then
-        bc = {elapsed = 0, scan_in = 0, killed = 0, unattackable = {}, logged = false}
-        state.battle_clear = bc
-    end
-    bc.elapsed = bc.elapsed + dt
-    bc.scan_in = bc.scan_in - dt
-    local kibo_scene = kibo_scene_of(scene)
-    local g = scene.g
-
-    if bc.target and bc.target.ap then
-        local ok_hp, cur_hp = pcall(g.invoke, bc.target.ap, "get_TotalHp", none)
-        if not ok_hp or type(cur_hp) ~= "number" or cur_hp <= 0 then
-            bc.killed = bc.killed + 1
-            bc.target, bc.ever_damaged, bc.no_damage_since, bc.probing_since, bc.retry_at = nil, nil, nil, nil, nil
-            bc.scan_in = 0
-        end
-    end
-
-    if not bc.target or bc.scan_in <= 0 then
-        bc.scan_in = battle_rescan_interval
-        local engaged, specials, killable = kibo_actions.find_in_battle_enemies(
-            kibo_scene, battle_scan_range, battle_fallback_range)
-        if specials and #specials > 0 then
-            start_special_escape(state, ctx, scene, specials, "特殊奇波", format_special_label(specials))
-            step_battle_escape(state, ctx, scene, 0)
-            return true
-        end
-        local avail, kept = {}, nil
-        local prev_eid = bc.target and bc.target.entity_id
-        for i = 1, #(killable or {}) do
-            local m = killable[i]
-            if not bc.unattackable[m.entity_id] then
-                avail[#avail + 1] = m
-                if prev_eid and m.entity_id == prev_eid then kept = m end
-            end
-        end
-        if kept then
-            bc.target = kept
-        elseif #avail > 0 then
-            bc.target = avail[1]
-            bc.ever_damaged, bc.no_damage_since, bc.probing_since, bc.retry_at = nil, nil, nil, nil
-        else
-            bc.target = nil
-            if engaged and #engaged > 0 then
-                start_special_escape(state, ctx, scene, engaged, "无法清理战斗怪物", "")
-                step_battle_escape(state, ctx, scene, 0)
-                return true
-            end
-            if bc.killed > 0 then
-                progress(state, ("已清理 %d 只拉仇恨怪物，等待脱战"):format(bc.killed))
-            else
-                progress(state, "已暂停：战斗中")
-            end
-            return true
-        end
-    end
-
-    local target_enemy = bc.target
-    if not target_enemy then
-        progress(state, bc.killed > 0 and ("已清理 %d 只拉仇恨怪物，等待脱战"):format(bc.killed) or "已暂停：战斗中")
-        return true
-    end
-
-    if bc.retry_at and bc.elapsed < bc.retry_at then
-        progress(state, ("战斗中，【%s】锁血/转阶段，等待继续清理"):format(target_enemy.name or "怪物"))
-        return true
-    end
-    bc.retry_at = nil
-
-    if not bc.logged then
-        bc.logged = true
-        if ctx and ctx.log then
-            ctx.log(("自动收集 · 进战自动清理【%s】"):format(target_enemy.name or "怪物"))
-        end
-    end
-
-    -- Reuse one-click Kibo kill logic with strict protection: keep_flash=true, allow_special=false.
-    local res = kibo_actions.burst_kill(kibo_scene, target_enemy, battle_max_burst_hits, true, false)
-    if res == "map_changed" then
-        M.stop(state, "地图已切换，自动收集已停止")
-        return true
-    elseif res == "protected" then
-        start_special_escape(state, ctx, scene, {target_enemy}, "特殊奇波", format_special_label({target_enemy}))
-        step_battle_escape(state, ctx, scene, 0)
-        return true
-    elseif res == "killed" then
-        bc.killed = bc.killed + 1
-        bc.target, bc.ever_damaged, bc.no_damage_since, bc.probing_since, bc.retry_at = nil, nil, nil, nil, nil
-        bc.scan_in = 0
-        progress(state, ("战斗中，已清理 %d 只怪物，等待脱战"):format(bc.killed))
-        return true
-    elseif res == "damaged" then
-        bc.ever_damaged = true
-        bc.no_damage_since, bc.probing_since = nil, nil
-        progress(state, ("战斗中，正在清理【%s】"):format(target_enemy.name or "怪物"))
-        return true
-    elseif res == "waiting_text" then
-        return true
-    elseif res == "probing" then
-        bc.probing_since = bc.probing_since or bc.elapsed
-        progress(state, ("战斗中，正在准备清理【%s】"):format(target_enemy.name or "怪物"))
-        if bc.elapsed - bc.probing_since >= battle_probing_timeout then
-            bc.unattackable[target_enemy.entity_id] = true
-            bc.target, bc.probing_since, bc.no_damage_since, bc.scan_in = nil, nil, nil, 0
-        end
-        return true
-    else
-        bc.probing_since = nil
-        bc.no_damage_since = bc.no_damage_since or bc.elapsed
-        local timeout = bc.ever_damaged and battle_phase_lock_timeout or battle_no_damage_timeout
-        if bc.ever_damaged then
-            bc.retry_at = bc.elapsed + battle_phase_lock_retry_interval
-            progress(state, ("战斗中，【%s】锁血/转阶段，等待继续清理"):format(target_enemy.name or "怪物"))
-        else
-            progress(state, ("战斗中，尝试清理【%s】"):format(target_enemy.name or "怪物"))
-        end
-        if bc.elapsed - bc.no_damage_since >= timeout then
-            bc.unattackable[target_enemy.entity_id] = true
-            bc.target, bc.ever_damaged, bc.no_damage_since, bc.retry_at, bc.scan_in = nil, nil, nil, nil, 0
-        end
-        return true
-    end
-end
+local battle_deps = {
+    gather_allowed = gather_allowed,
+    closer = closer,
+    release_terrain = release_terrain,
+    release_attack = release_attack,
+    release_nudge = release_nudge,
+    progress = progress,
+    begin_gather_arrival = begin_gather_arrival,
+    stop = M.stop,
+}
 
 function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     if not state.running then return end
     state.ctx = ctx
+    battle.tick_clock(state, dt)
     sync_gather_speed_mode(state, ctx)
     if state.perf and type(dt) == "number" and dt > 0 then
         state.perf.total_sec = state.perf.total_sec + dt
@@ -1652,9 +1224,9 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
             end
         end
     end
-    local in_gather_battle = state.mode.options.gather and scene and scene.in_battle
+    local in_collect_battle = scene and scene.in_battle
         and world_ready and (scene.mode == nil or scene.mode == "world")
-    if in_gather_battle then
+    if in_collect_battle then
         if state.perf and type(dt) == "number" and dt > 0 then
             state.perf.battle_sec = state.perf.battle_sec + dt
         end
@@ -1672,16 +1244,16 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
         if not ready then
             state.battle_clear = nil
             if state.battle_escape and not state.battle_escape.transfer_complete then
-                release_battle_escape(state)
+                battle.release_escape(state)
             end
             pause(state, reason)
             return
         end
         if state.battle_escape then
-            step_battle_escape(state, ctx, scene, dt)
+            battle.step_escape(state, ctx, scene, dt, battle_deps)
             return
         end
-        step_battle_clear(state, ctx, scene, dt)
+        battle.step_clear(state, ctx, scene, dt, battle_deps)
         return
     end
     if state.battle_clear then
@@ -1689,11 +1261,11 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     end
     if state.battle_escape then
         if not scene or not world_ready or (scene.mode ~= nil and scene.mode ~= "world") then
-            if not state.battle_escape.transfer_complete then release_battle_escape(state) end
+            if not state.battle_escape.transfer_complete then battle.release_escape(state) end
         elseif state.battle_escape.transfer_complete then
-            if step_battle_escape(state, ctx, scene, dt) then return end
+            if battle.step_escape(state, ctx, scene, dt, battle_deps) then return end
         else
-            release_battle_escape(state)
+            battle.release_escape(state)
         end
     end
     if not scene or not allowed or not world_ready then
@@ -1962,6 +1534,12 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
                     progress(state, "角色悬空，正在寻找脱困落点")
                     return
                 end
+            end
+            if battle.release_temp_avoid_zones(state) then
+                state.empty_since = nil
+                state.tick_in = 0
+                progress(state, "开始复核先前遇战避让的点位")
+                return
             end
             -- A second completed scan catches targets streamed in by the last hop.
             if not state.mode.options.gather and not state.empty_since then
