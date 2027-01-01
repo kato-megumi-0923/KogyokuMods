@@ -1,0 +1,479 @@
+{
+  "schema": 1,
+  "title": "大世界探索采集",
+  "description": "请先下坐骑。在顶部多选「收蛋 / 开箱 / 采集 / 探索」后点击「启动」，将按勾选顺序自动执行；勾选组合与采集速度模式会随配置方案一并保存，方便直接加入「一键每日」。",
+  "actions_position": "top",
+  "actions": [
+    {
+      "id": "egg_start",
+      "label": "收蛋",
+      "active_label": "收蛋中",
+      "toggle_field": "task_egg",
+      "variant": "task_toggle"
+    },
+    {
+      "id": "chest_start",
+      "label": "开箱",
+      "active_label": "开箱中",
+      "toggle_field": "task_chest",
+      "variant": "task_toggle"
+    },
+    {
+      "id": "gather_start",
+      "label": "采集",
+      "active_label": "采集中",
+      "toggle_field": "task_gather",
+      "variant": "task_toggle"
+    },
+    {
+      "id": "explore_start",
+      "label": "探索",
+      "active_label": "探索中",
+      "toggle_field": "task_explore",
+      "variant": "task_toggle"
+    },
+    {
+      "id": "collect_start",
+      "label": "启动",
+      "variant": "primary",
+      "when_state": ["!running", "!loading"],
+      "save_fields": true,
+      "values": { "action": "collect_start" }
+    },
+    {
+      "id": "collect_stop",
+      "label": "停止",
+      "variant": "danger",
+      "when_state": ["running", "loading"],
+      "save_fields": false,
+      "values": { "action": "collect_stop" }
+    },
+    {
+      "id": "refresh_catalog",
+      "label": "刷新物资清单",
+      "variant": "subtle",
+      "save_fields": false,
+      "values": { "action": "refresh_catalog" }
+    },
+    {
+      "id": "clear_gather_cache",
+      "label": "清除已采缓存",
+      "variant": "subtle",
+      "save_fields": false,
+      "values": { "action": "clear_gather_cache" }
+    }
+  ],
+  "fields": [
+    {
+      "key": "task_egg",
+      "type": "checkbox",
+      "label": "收蛋",
+      "default": true,
+      "when": { "ui_section": ["__topbar__"] }
+    },
+    {
+      "key": "task_chest",
+      "type": "checkbox",
+      "label": "开箱",
+      "default": true,
+      "when": { "ui_section": ["__topbar__"] }
+    },
+    {
+      "key": "task_gather",
+      "type": "checkbox",
+      "label": "采集",
+      "default": true,
+      "when": { "ui_section": ["__topbar__"] }
+    },
+    {
+      "key": "task_explore",
+      "type": "checkbox",
+      "label": "探索",
+      "default": false,
+      "when": { "ui_section": ["__topbar__"] }
+    },
+    {
+      "key": "ui_section",
+      "type": "select",
+      "label": "配置分组",
+      "group": "设置导航",
+      "description": "按功能切换下方设置面板，保持页面简洁；所有开关修改即生效。",
+      "default": "daily",
+      "options": [
+        { "value": "daily", "label": "收蛋 / 开箱" },
+        { "value": "gather", "label": "物资精准采集" },
+        { "value": "explore", "label": "探索收集" },
+        { "value": "markers", "label": "大世界标记" }
+      ]
+    },
+    {
+      "key": "chest_scope",
+      "type": "select",
+      "group": "收蛋与开箱设置",
+      "label": "开箱范围",
+      "description": "可选择只收每日随机刷新的紫宝箱，或顺手清理当前地图全部未开的木/铁/银/紫/金/圣/暗宝箱。",
+      "default": "purple",
+      "options": [
+        { "value": "purple", "label": "仅每日紫宝箱" },
+        { "value": "all", "label": "全部未开宝箱" }
+      ],
+      "when": { "ui_section": ["daily"] }
+    },
+    {
+      "key": "egg_rarities",
+      "type": "multi_select",
+      "group": "收蛋与开箱设置",
+      "label": "野外奇波蛋星级筛选",
+      "description": "多选要拾取的野外奇波蛋星级；全部取消时跳过野外散蛋，仅处理下方启用的产蛋窝。",
+      "empty_label": "不收野外散蛋",
+      "min_select": 0,
+      "default": "2,3,4",
+      "options": [
+        { "value": "2", "label": "3★ 蓝蛋" },
+        { "value": "3", "label": "4★ 紫蛋" },
+        { "value": "4", "label": "5★ 金蛋" }
+      ],
+      "when": { "ui_section": ["daily"] }
+    },
+    {
+      "key": "egg_types",
+      "type": "multi_select",
+      "presentation": "card_dropdown",
+      "group": "收蛋与开箱设置",
+      "label": "野外奇波蛋种类筛选（可选）",
+      "description": "留空按上方星级收全部野外蛋；勾选后仅拾取所选属性蛋、金蛋或固定专属蛋。",
+      "tip": {
+        "title": "大世界野外奇波蛋分类对照",
+        "body": "拾取前可按大世界刷蛋种类精准过滤（异色/闪光/星彩词条为拾取时随机结算，无法提前预知）。",
+        "headers": ["筛选项", "星级", "包含的具体奇波蛋"],
+        "rows": [
+          {
+            "dot": "#3b82f6",
+            "cells": ["综合未知蛋", "3★ / 4★", "普通的恩赞/丰壤奇波蛋（3★）、稀有的恩赞/丰壤奇波蛋（4★）"]
+          },
+          {
+            "dot": "#9353ff",
+            "cells": ["九大属性蛋", "4★", "普通奇波蛋 · 火 / 水 / 冰 / 风 / 木 / 地 / 雷 / 光 / 暗（新芽与弗利斯池）"]
+          },
+          {
+            "dot": "#e59a14",
+            "cells": ["6 种 5★ 金蛋", "5★", "灼华 / 炽炎 / 宝蓝 / 绒雪 / 风翼 / 雷光之蛋（弗利斯为「光滑的XX之蛋」）"]
+          },
+          {
+            "dot": "#3b82f6",
+            "cells": ["火花雀蛋", "3★", "新芽山谷固定点位刷新的火花雀专属蛋"]
+          },
+          {
+            "dot": "#9353ff",
+            "cells": ["柔风鹰蛋", "4★", "弗利斯城邦固定点位刷新的柔风鹰专属蛋"]
+          },
+          {
+            "dot": "#64748b",
+            "cells": ["其他专属蛋", "3★ / 4★", "3★：苗鸡、风/冰/木/火/雷/水灵仔、风/木/雷灵苞、雾粘蛙、菇噜噜、目绒兔、加多利、哈加、叶冠驼、嘟噜、驮驮龙；4★：小浮蝶、岩甲蜥、红宝虫、小雪狼、焰羊羊、滚地犰、焰翎龙、水岩灵、兔耳鳐、布鲁达、铁球蜥、呼姆猴、猪古力、竖耳蝠、小暮鸮"]
+          }
+        ],
+        "footer": "提示：与上方「星级筛选」同时生效（取交集）；产蛋窝孵出的蛋跟随下方「只收指定产蛋窝」规则。"
+      },
+      "empty_label": "全部蛋种（不限制）",
+      "min_select": 0,
+      "default": "",
+      "options": [
+        { "value": "general", "label": "综合未知蛋（恩赞 / 丰壤）" },
+        { "value": "elem_1", "label": "火属性奇波蛋（4★）" },
+        { "value": "elem_6", "label": "水属性奇波蛋（4★）" },
+        { "value": "elem_5", "label": "冰属性奇波蛋（4★）" },
+        { "value": "elem_2", "label": "风属性奇波蛋（4★）" },
+        { "value": "elem_4", "label": "木属性奇波蛋（4★）" },
+        { "value": "elem_3", "label": "地属性奇波蛋（4★）" },
+        { "value": "elem_7", "label": "雷属性奇波蛋（4★）" },
+        { "value": "elem_8", "label": "光属性奇波蛋（4★）" },
+        { "value": "elem_9", "label": "暗属性奇波蛋（4★）" },
+        { "value": "gold_zhuohua", "label": "灼华之蛋（5★）" },
+        { "value": "gold_chiyan", "label": "炽炎之蛋（5★）" },
+        { "value": "gold_baolan", "label": "宝蓝之蛋（5★）" },
+        { "value": "gold_rongxue", "label": "绒雪之蛋（5★）" },
+        { "value": "gold_fengyi", "label": "风翼之蛋（5★）" },
+        { "value": "gold_leiguang", "label": "雷光之蛋（5★）" },
+        { "value": "fixed_huohuaque", "label": "火花雀蛋（固定 · 3★）" },
+        { "value": "fixed_roufengying", "label": "柔风鹰蛋（固定 · 4★）" },
+        { "value": "fixed_other", "label": "其他奇波专属蛋" }
+      ],
+      "when": { "ui_section": ["daily"] }
+    },
+    {
+      "key": "collect_egg_nests",
+      "type": "checkbox",
+      "group": "收蛋与开箱设置",
+      "label": "自动触发并等待产蛋窝孵蛋",
+      "description": "开启后会前往可产蛋的蛋窝并自动引导附近奇波加载、等待出蛋后拾取；关闭后仅捡已出现的奇波蛋。",
+      "default": true,
+      "when": { "ui_section": ["daily"] }
+    },
+    {
+      "key": "egg_nest_targets",
+      "type": "multi_select",
+      "presentation": "card_dropdown",
+      "group": "收蛋与开箱设置",
+      "label": "只收指定产蛋窝（可选）",
+      "description": "留空处理全部产蛋窝；勾选后只前往所选奇波的产蛋窝（例如只勾「小浮蝶」）。",
+      "empty_label": "全部产蛋窝（不限制）",
+      "min_select": 0,
+      "default": "",
+      "options": [
+        { "value": "100013", "label": "小浮蝶（新芽 · 4★）" },
+        { "value": "100017", "label": "岩甲蜥（新芽 · 4★）" },
+        { "value": "100020", "label": "柔风鹰（新芽 · 4★）" },
+        { "value": "100024", "label": "铁球蜥（新芽 · 4★）" },
+        { "value": "101001", "label": "布鲁达（弗利斯 · 4★）" },
+        { "value": "100002", "label": "苗鸡（新芽 · 3★）" },
+        { "value": "100012", "label": "火花雀（新芽 · 3★）" },
+        { "value": "100014", "label": "目绒兔（新芽 · 3★）" },
+        { "value": "100021", "label": "菇噜噜（新芽 · 3★）" },
+        { "value": "100026", "label": "嘟噜（新芽 · 3★）" },
+        { "value": "100027", "label": "加多利（新芽 · 3★）" }
+      ],
+      "when": { "ui_section": ["daily"], "collect_egg_nests": ["true"] }
+    },
+    {
+      "key": "cross_world",
+      "type": "checkbox",
+      "group": "跨图轮采",
+      "label": "自动跨大世界轮采（新芽山谷 / 弗利斯城邦 / 夏露露村）",
+      "description": "当前地图完成后自动传送至下一张大世界地图继续执行（收蛋轮巡新芽与弗利斯；开箱/采集/探索轮巡全部大世界）。",
+      "default": false,
+      "when": { "ui_section": ["daily", "gather", "explore"] }
+    },
+    {
+      "key": "explore_wumi",
+      "type": "checkbox",
+      "group": "探索采集目标",
+      "label": "采集乌咪",
+      "description": "自动前往并收集当前大世界未完成的乌咪（动态读取客户端数据，新版本地图自动生效）。",
+      "default": true,
+      "when": { "ui_section": ["explore"] }
+    },
+    {
+      "key": "explore_star",
+      "type": "checkbox",
+      "group": "探索采集目标",
+      "label": "采集星瞳",
+      "description": "自动前往并收集当前大世界未完成的星瞳（支持地面与空中点位，新版本地图自动生效）。",
+      "default": true,
+      "when": { "ui_section": ["explore"] }
+    },
+    {
+      "key": "gather_speed_mode",
+      "type": "select",
+      "group": "采集节奏",
+      "label": "采集速度模式",
+      "description": "绿玩模式：逐点确认 + 较长随机停顿（约 40 个/分钟，极低频）；常规模式：逐点确认 + 轻度停顿（三图全清约 50 分钟）；急速模式：开启流水线并发与顺手抢采（三图全清约 24 分钟）。运行中切换即时生效。",
+      "default": "normal",
+      "options": [
+        { "value": "green", "label": "绿玩模式" },
+        { "value": "normal", "label": "常规模式" },
+        { "value": "turbo", "label": "急速模式" }
+      ],
+      "when": { "ui_section": ["gather"] }
+    },
+    {
+      "key": "gather_selected",
+      "type": "checklist",
+      "source": "catalog.json",
+      "group": "物资采集目标",
+      "label": "按大类或具体物资精准勾选",
+      "description": "右侧开关一键启停整个大类；点击任意大类可展开两列明细，单独勾选想采的具体草药、矿石或果树。全关时仅采集游戏大地图追踪的资源。",
+      "empty_hint": "进入大世界后会自动加载全部物资与当前地图剩余点位数，也可点击顶部「刷新物资清单」立即同步。",
+      "default": "",
+      "default_collapsed": true,
+      "groups": [
+        {
+          "id": "gather_items",
+          "label": "花草与果蔬",
+          "description": "徒手采集的浆果、草药、花卉与野外作物。",
+          "toggle_key": "gather_items",
+          "default": true
+        },
+        {
+          "id": "gather_trees",
+          "label": "砍树与果树",
+          "description": "木材树木、汁石与需砍伐采集的果树（跳过挥斧动画直接结算）。",
+          "toggle_key": "gather_trees",
+          "default": true
+        },
+        {
+          "id": "gather_mining",
+          "label": "矿石与石材",
+          "description": "石料与各类矿脉（跳过挥镐动画直接结算）。",
+          "toggle_key": "gather_mining",
+          "default": true
+        },
+        {
+          "id": "gather_attack",
+          "label": "元素采集物",
+          "description": "需元素攻击破坏的资源（安全距离外直出匹配元素伤害，不进战斗）。",
+          "toggle_key": "gather_attack",
+          "default": true
+        },
+        {
+          "id": "gather_shrubs",
+          "label": "野外灌木",
+          "description": "野外灌木点位（数量较多，默认关闭）。",
+          "toggle_key": "gather_shrubs",
+          "default": false
+        }
+      ],
+      "when": { "ui_section": ["gather"] }
+    },
+    {
+      "key": "show_chest",
+      "type": "checkbox",
+      "group": "精选探索标记",
+      "label": "显示未开启宝箱",
+      "description": "在大世界与大地图按品质配色标记未开启宝箱（含随机紫箱）。",
+      "default": true,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "show_egg",
+      "type": "checkbox",
+      "group": "精选探索标记",
+      "label": "标注奇波蛋",
+      "description": "在大世界与大地图标记已刷出且未拾取的奇波蛋；关闭后不显示任何奇波蛋图标，开启后可按下方星级与种类精准筛选。",
+      "default": true,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "marker_egg_rarities",
+      "type": "multi_select",
+      "group": "精选探索标记",
+      "label": "标注奇波蛋星级",
+      "description": "多选要在画面与大地图上标注的奇波蛋星级（默认仅标注 4★ 紫蛋与 5★ 金蛋，屏蔽 3★ 蓝蛋）；全部取消时不标注奇波蛋。",
+      "empty_label": "不标注奇波蛋",
+      "min_select": 0,
+      "default": "3,4",
+      "options": [
+        { "value": "2", "label": "3★ 蓝蛋" },
+        { "value": "3", "label": "4★ 紫蛋" },
+        { "value": "4", "label": "5★ 金蛋" }
+      ],
+      "when": { "ui_section": ["markers"], "show_egg": ["true"] }
+    },
+    {
+      "key": "marker_egg_types",
+      "type": "multi_select",
+      "presentation": "card_dropdown",
+      "group": "精选探索标记",
+      "label": "标注奇波蛋种类（可选）",
+      "description": "留空按上方星级标注全部奇波蛋；勾选后仅标注所选属性蛋、金蛋或固定专属蛋。",
+      "empty_label": "全部蛋种（不限制）",
+      "min_select": 0,
+      "default": "",
+      "options": [
+        { "value": "general", "label": "综合未知蛋（恩赞 / 丰壤）" },
+        { "value": "elem_1", "label": "火属性奇波蛋（4★）" },
+        { "value": "elem_6", "label": "水属性奇波蛋（4★）" },
+        { "value": "elem_5", "label": "冰属性奇波蛋（4★）" },
+        { "value": "elem_2", "label": "风属性奇波蛋（4★）" },
+        { "value": "elem_4", "label": "木属性奇波蛋（4★）" },
+        { "value": "elem_3", "label": "地属性奇波蛋（4★）" },
+        { "value": "elem_7", "label": "雷属性奇波蛋（4★）" },
+        { "value": "elem_8", "label": "光属性奇波蛋（4★）" },
+        { "value": "elem_9", "label": "暗属性奇波蛋（4★）" },
+        { "value": "gold_zhuohua", "label": "灼华之蛋（5★）" },
+        { "value": "gold_chiyan", "label": "炽炎之蛋（5★）" },
+        { "value": "gold_baolan", "label": "宝蓝之蛋（5★）" },
+        { "value": "gold_rongxue", "label": "绒雪之蛋（5★）" },
+        { "value": "gold_fengyi", "label": "风翼之蛋（5★）" },
+        { "value": "gold_leiguang", "label": "雷光之蛋（5★）" },
+        { "value": "fixed_huohuaque", "label": "火花雀蛋（固定 · 3★）" },
+        { "value": "fixed_roufengying", "label": "柔风鹰蛋（固定 · 4★）" },
+        { "value": "fixed_other", "label": "其他奇波专属蛋" }
+      ],
+      "when": { "ui_section": ["markers"], "show_egg": ["true"] }
+    },
+    {
+      "key": "show_egg_nest",
+      "type": "checkbox",
+      "group": "精选探索标记",
+      "label": "显示奇波产蛋点",
+      "description": "用浅紫色图标标记当前满足产蛋条件的蛋窝。",
+      "default": false,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "show_special_kibo",
+      "type": "checkbox",
+      "group": "精选探索标记",
+      "label": "显示特殊奇波（异色 / 闪光 / 星彩 / 珍迹）",
+      "description": "整图标记当前地图已同步的特殊与珍迹奇波。",
+      "default": true,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "show_wumi",
+      "type": "checkbox",
+      "group": "精选探索标记",
+      "label": "显示未收集乌咪",
+      "description": "在大世界与大地图标记当前地图未完成的乌咪。",
+      "default": false,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "show_star",
+      "type": "checkbox",
+      "group": "精选探索标记",
+      "label": "显示未收集星瞳",
+      "description": "在大世界与大地图标记当前地图未完成的星瞳。",
+      "default": false,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "show_map",
+      "type": "checkbox",
+      "group": "大地图与距离设置",
+      "label": "在大地图显示标记",
+      "default": true,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "map_alt_teleport",
+      "type": "checkbox",
+      "group": "大地图与距离设置",
+      "label": "大地图【Alt+左键】任意点传送",
+      "description": "在大地图按住 Alt 点击左键将角色传送到点击位置（内置「追踪传送」已自带且支持跨图点击，日常建议只开其中一处，默认关闭）。",
+      "default": false,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "nearby_exploration",
+      "type": "checkbox",
+      "group": "大地图与距离设置",
+      "label": "大世界仅显示附近最近 5 个同类标记",
+      "description": "保持画面清爽；关闭后按完整显示距离显示全部标记。",
+      "default": true,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "nearby_range_m",
+      "type": "integer",
+      "group": "大地图与距离设置",
+      "label": "附近标记距离（米）",
+      "min": 1,
+      "max": 50000,
+      "step": 10,
+      "default": 350,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "range_m",
+      "type": "integer",
+      "group": "大地图与距离设置",
+      "label": "大地图与完整显示距离（米）",
+      "min": 1,
+      "max": 50000,
+      "step": 100,
+      "default": 5000,
+      "when": { "ui_section": ["markers"] }
+    }
+  ]
+}

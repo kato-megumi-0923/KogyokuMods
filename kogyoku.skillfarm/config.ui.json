@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "title": "奇波技能挂机",
+  "description": "只保留刷奇波图鉴主动技能任务：自动读取未完成的主动技能任务（< 50 次）与小屋闲置奇波，编排 3 槽位工作流并循环释放奇波技能。",
+  "actions_position": "top",
+  "actions": [
+    {
+      "id": "start",
+      "label": "开始刷奇波技能",
+      "when_state": ["!running"],
+      "values": { "action": "start" }
+    },
+    {
+      "id": "stop",
+      "label": "停止",
+      "variant": "danger",
+      "when_state": ["running"],
+      "save_fields": false,
+      "values": { "action": "stop" }
+    },
+    {
+      "id": "scan",
+      "label": "刷新排班",
+      "when_state": ["!running"],
+      "save_fields": false,
+      "values": { "action": "scan" }
+    }
+  ],
+  "fields": [
+    {
+      "key": "ui_section",
+      "type": "select",
+      "label": "配置分组",
+      "group": "设置导航",
+      "description": "按功能切换下方设置面板，保持页面简洁；修改后自动生效。",
+      "default": "basic",
+      "options": [
+        { "value": "basic", "label": "基础设置" },
+        { "value": "advanced", "label": "高级设置" }
+      ]
+    },
+    {
+      "key": "farm_mode",
+      "type": "select",
+      "group": "刷取方案",
+      "label": "刷取方案",
+      "description": "日常委托（银光闪闪 Lv1）会临时替换大世界队伍奇波；日渡尘影（塑流圜影Ⅰ）使用独立编队、不改大世界队伍，一键重开速度更快（需主线解锁）。",
+      "default": "daily",
+      "options": [
+        { "value": "daily", "label": "日常委托（银光闪闪 Lv1）" },
+        { "value": "abyss", "label": "日渡尘影（塑流圜影Ⅰ，高速重开）" }
+      ],
+      "when": { "ui_section": ["basic"] }
+    },
+    {
+      "key": "exclude_working",
+      "type": "checkbox",
+      "group": "刷取方案",
+      "label": "排除家园打工/派遣中的奇波",
+      "description": "开启后只使用闲置奇波排队；关闭后打工/派遣中的奇波也会进入排班。",
+      "default": true,
+      "when": { "ui_section": ["basic"] }
+    },
+    {
+      "key": "allow_duplicate_species",
+      "type": "checkbox",
+      "group": "刷取方案",
+      "label": "允许同种奇波编入同队",
+      "description": "保留原插件配置项；当前排班默认按图鉴编号优先、每槽一个物种。",
+      "default": true,
+      "when": { "ui_section": ["basic"] }
+    },
+    {
+      "key": "dungeon_keyword",
+      "type": "text",
+      "group": "日常委托",
+      "label": "目标副本关键词",
+      "description": "用于在配置表中检索日常委托副本，默认「银光闪闪」；仅日常委托方案使用。",
+      "default": "银光闪闪",
+      "when": { "ui_section": ["basic"] }
+    },
+    {
+      "key": "enter_mode",
+      "type": "select",
+      "group": "高级设置",
+      "label": "进本模式",
+      "description": "自动会按 MultiCampaign / CampaignCreate / EnterEntrust 依次尝试；仅在进本异常时手动指定。",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "自动" },
+        { "value": "multi", "label": "MultiCampaign" },
+        { "value": "campaign", "label": "CampaignCreate" },
+        { "value": "entrust", "label": "EnterEntrust" }
+      ],
+      "when": { "ui_section": ["advanced"] }
+    },
+    {
+      "key": "dungeon_id_override",
+      "type": "integer",
+      "group": "高级设置",
+      "label": "手动覆盖 dungeonId（0=自动）",
+      "description": "自动检索不到副本时可手动填写目标副本 ID；0 表示由关键词自动检索。",
+      "min": 0,
+      "max": 9999999,
+      "step": 1,
+      "default": 0,
+      "when": { "ui_section": ["advanced"] }
+    },
+    {
+      "key": "swap_delay",
+      "type": "number",
+      "group": "高级设置",
+      "label": "换宠间隔（秒）",
+      "description": "批量换宠确认后额外等待的时间。",
+      "min": 0.05,
+      "max": 10,
+      "step": 0.05,
+      "default": 0.35,
+      "when": { "ui_section": ["advanced"] }
+    },
+    {
+      "key": "enter_wait",
+      "type": "number",
+      "group": "高级设置",
+      "label": "进本/进深渊就绪等待（秒）",
+      "description": "加载完成并取得角色控制后，再等待该时间才开始释放技能。",
+      "min": 0.1,
+      "max": 20,
+      "step": 0.1,
+      "default": 0.8,
+      "when": { "ui_section": ["advanced"] }
+    },
+    {
+      "key": "cast_delay",
+      "type": "number",
+      "group": "高级设置",
+      "label": "放技能进 CD 后停顿（秒）",
+      "description": "确认奇波技能进入冷却后，切到下一只奇波前的等待时间。",
+      "min": 0.02,
+      "max": 10,
+      "step": 0.05,
+      "default": 0.15,
+      "when": { "ui_section": ["advanced"] }
+    },
+    {
+      "key": "exit_wait",
+      "type": "number",
+      "group": "高级设置",
+      "label": "退本后等待（秒）",
+      "description": "回到大世界并加载完成后，核对图鉴进度前的等待时间。",
+      "min": 0.2,
+      "max": 20,
+      "step": 0.1,
+      "default": 1.0,
+      "when": { "ui_section": ["advanced"] }
+    },
+    {
+      "key": "stall_limit",
+      "type": "integer",
+      "group": "高级设置",
+      "label": "连续无增长熔断轮数",
+      "description": "连续指定轮数图鉴进度都没有增长时自动停止，避免空转。",
+      "min": 1,
+      "max": 20,
+      "step": 1,
+      "default": 3,
+      "when": { "ui_section": ["advanced"] }
+    }
+  ]
+}

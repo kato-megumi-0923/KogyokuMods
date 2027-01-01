@@ -1,0 +1,2932 @@
+{
+    "schema":  1,
+    "title":  "奇波刷怪星结",
+    "description":  "",
+    "actions_position":  "top",
+    "group_tips":  {
+                       "星结卡与制卡":  {
+                                            "title":  "星结卡品质与捕捉强度速查",
+                                            "body":  "绿、蓝、紫、金各分低阶（Ⅰ）与高阶（Ⅱ）两档，捕捉系数逐级递增：",
+                                            "headers":  [
+                                                            "星结卡",
+                                                            "品质",
+                                                            "系数",
+                                                            "特点说明"
+                                                        ],
+                                            "rows":  [
+                                                         {
+                                                             "dot":  "#94a3b8",
+                                                             "cells":  [
+                                                                           "普通",
+                                                                           "白卡",
+                                                                           "20",
+                                                                           "入门白卡，适合低星常见奇波"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#27ae89",
+                                                             "cells":  [
+                                                                           "奇特",
+                                                                           "绿卡Ⅰ",
+                                                                           "28",
+                                                                           "绿卡基础档"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#27ae89",
+                                                             "cells":  [
+                                                                           "精美",
+                                                                           "绿卡Ⅱ",
+                                                                           "40",
+                                                                           "绿卡高阶档，明显强于奇特"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#3b82f6",
+                                                             "cells":  [
+                                                                           "珍贵",
+                                                                           "蓝卡Ⅰ",
+                                                                           "48",
+                                                                           "蓝卡基础档"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#3b82f6",
+                                                             "cells":  [
+                                                                           "出众",
+                                                                           "蓝卡Ⅱ",
+                                                                           "58",
+                                                                           "蓝卡高阶档"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#9353ff",
+                                                             "cells":  [
+                                                                           "闪耀",
+                                                                           "紫卡Ⅰ",
+                                                                           "68",
+                                                                           "紫卡基础档 · 首领连投增幅起点"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#9353ff",
+                                                             "cells":  [
+                                                                           "卓然",
+                                                                           "紫卡Ⅱ",
+                                                                           "78",
+                                                                           "紫卡高阶档 · 享首领连投增幅"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#e59a14",
+                                                             "cells":  [
+                                                                           "鎏光",
+                                                                           "金卡Ⅰ",
+                                                                           "90",
+                                                                           "金卡基础档 · 享首领连投增幅"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#e59a14",
+                                                             "cells":  [
+                                                                           "无瑕",
+                                                                           "金卡Ⅱ",
+                                                                           "115",
+                                                                           "常规最高捕捉率金卡"
+                                                                       ]
+                                                         },
+                                                         {
+                                                             "dot":  "#d946ef",
+                                                             "cells":  [
+                                                                           "幻彩",
+                                                                           "彩卡",
+                                                                           "必中",
+                                                                           "100% 必中，普通/纯闪光转星彩或异色"
+                                                                       ]
+                                                         }
+                                                     ],
+                                            "footer":  "提示：紫卡Ⅰ（闪耀）起连续投卡抓首领才生效增幅；幻彩卡无法用于已有星彩/异色及无变色幻域兽。"
+                                        }
+                   },
+    "fields":  [
+                   {
+                       "key":  "ui_section",
+                       "type":  "select",
+                       "presentation":  "tabs",
+                       "label":  "设置分页",
+                       "default":  "play",
+                       "options":  [
+                                       {
+                                           "value":  "play",
+                                           "label":  "玩法与巡回"
+                                       },
+                                       {
+                                           "value":  "cards",
+                                           "label":  "星结卡与放生"
+                                       },
+                                       {
+                                           "value":  "advanced",
+                                           "label":  "高级与辅助"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "tour_special",
+                       "type":  "checkbox",
+                       "label":  "特殊奇波",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "__topbar__"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "tour_boss",
+                       "type":  "checkbox",
+                       "label":  "珍稀首领",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "__topbar__"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "tour_mythical",
+                       "type":  "checkbox",
+                       "label":  "幻兽",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "__topbar__"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "tour_dex",
+                       "type":  "checkbox",
+                       "label":  "补图鉴",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "__topbar__"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "tour_species",
+                       "type":  "checkbox",
+                       "label":  "指定奇波",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "__topbar__"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "mode",
+                       "type":  "select",
+                       "group":  "目标与模式",
+                       "label":  "运行模式",
+                       "description":  "顶栏多选「特殊奇波 / 珍稀首领 / 幻兽 / 补图鉴 / 指定奇波」组合并随方案保存；只勾珍稀首领即为首领巡回清次",
+                       "default":  "tour",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "tour",
+                                           "label":  "巡回（首领/特殊）"
+                                       },
+                                       {
+                                           "value":  "grind",
+                                           "label":  "刷怪"
+                                       },
+                                       {
+                                           "value":  "work",
+                                           "label":  "工作奇波"
+                                       },
+                                       {
+                                           "value":  "nearby",
+                                           "label":  "附近星结"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "rarity_filter",
+                       "type":  "select",
+                       "group":  "目标与模式",
+                       "label":  "只抓哪些稀有度",
+                       "description":  "巡回含特殊奇波/首领时建议选「特殊与稀有」",
+                       "default":  "special",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby"
+                                             ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "all",
+                                           "label":  "全部"
+                                       },
+                                       {
+                                           "value":  "special",
+                                           "label":  "特殊与稀有"
+                                       },
+                                       {
+                                           "value":  "flash_astral",
+                                           "label":  "仅闪光星彩"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "keywords",
+                       "type":  "multi_select",
+                       "presentation":  "card_dropdown",
+                       "group":  "目标与模式",
+                       "label":  "指定奇波清单（可选）",
+                       "description":  "巡回模式勾选顶部「指定奇波」后生效，附近星结留空抓全部",
+                       "empty_label":  "全部奇波（不限制）",
+                       "min_select":  0,
+                       "default":  "",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby"
+                                             ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "500369",
+                                           "label":  "乐乐蛙",
+                                           "group":  "双图均有",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500092",
+                                           "label":  "伶牙狼",
+                                           "group":  "双图均有",
+                                           "badge":  "伐木 53"
+                                       },
+                                       {
+                                           "value":  "500120",
+                                           "label":  "哈加",
+                                           "group":  "双图均有",
+                                           "badge":  "采矿 53"
+                                       },
+                                       {
+                                           "value":  "500354",
+                                           "label":  "小暮鸮",
+                                           "group":  "双图均有",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500368",
+                                           "label":  "小音浮",
+                                           "group":  "双图均有",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500051",
+                                           "label":  "岩甲蜥",
+                                           "group":  "双图均有",
+                                           "badge":  "采矿 68"
+                                       },
+                                       {
+                                           "value":  "500367",
+                                           "label":  "晶晶萤",
+                                           "group":  "双图均有",
+                                           "badge":  "首领 · 耕作 58"
+                                       },
+                                       {
+                                           "value":  "500047",
+                                           "label":  "木灵朵",
+                                           "group":  "双图均有",
+                                           "badge":  "手工 48"
+                                       },
+                                       {
+                                           "value":  "500208",
+                                           "label":  "松野鹿",
+                                           "group":  "双图均有",
+                                           "badge":  "伐木 63"
+                                       },
+                                       {
+                                           "value":  "500207",
+                                           "label":  "棕木鹿",
+                                           "group":  "双图均有",
+                                           "badge":  "伐木 63"
+                                       },
+                                       {
+                                           "value":  "500140",
+                                           "label":  "炎晶甲",
+                                           "group":  "双图均有",
+                                           "badge":  "首领 · 燃火 63"
+                                       },
+                                       {
+                                           "value":  "500058",
+                                           "label":  "焰翎龙",
+                                           "group":  "双图均有",
+                                           "badge":  "燃火 53"
+                                       },
+                                       {
+                                           "value":  "500052",
+                                           "label":  "穿甲蜥",
+                                           "group":  "双图均有",
+                                           "badge":  "采矿 68"
+                                       },
+                                       {
+                                           "value":  "500138",
+                                           "label":  "红宝虫",
+                                           "group":  "双图均有",
+                                           "badge":  "燃火 48"
+                                       },
+                                       {
+                                           "value":  "500023",
+                                           "label":  "苗鸡",
+                                           "group":  "双图均有",
+                                           "badge":  "耕作 48"
+                                       },
+                                       {
+                                           "value":  "500213",
+                                           "label":  "菇噜噜",
+                                           "group":  "双图均有",
+                                           "badge":  "首领 · 手工 48"
+                                       },
+                                       {
+                                           "value":  "500024",
+                                           "label":  "菜鸡",
+                                           "group":  "双图均有",
+                                           "badge":  "首领 · 耕作 48"
+                                       },
+                                       {
+                                           "value":  "500365",
+                                           "label":  "萤萤",
+                                           "group":  "双图均有",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500896",
+                                           "label":  "蒜绒",
+                                           "group":  "双图均有",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500897",
+                                           "label":  "蒜鸟",
+                                           "group":  "双图均有",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500139",
+                                           "label":  "赤晶甲",
+                                           "group":  "双图均有",
+                                           "badge":  "燃火 48"
+                                       },
+                                       {
+                                           "value":  "500001",
+                                           "label":  "迅狼",
+                                           "group":  "双图均有",
+                                           "badge":  "伐木 53"
+                                       },
+                                       {
+                                           "value":  "500053",
+                                           "label":  "钻山蜥",
+                                           "group":  "双图均有",
+                                           "badge":  "首领 · 采矿 68"
+                                       },
+                                       {
+                                           "value":  "500366",
+                                           "label":  "闪闪萤",
+                                           "group":  "双图均有",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500370",
+                                           "label":  "音霸蛙",
+                                           "group":  "双图均有",
+                                           "badge":  "首领 · 手工 58"
+                                       },
+                                       {
+                                           "value":  "500206",
+                                           "label":  "驮驮龙",
+                                           "group":  "双图均有",
+                                           "badge":  "耕作 68"
+                                       },
+                                       {
+                                           "value":  "500256",
+                                           "label":  "利牙虎",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 元素 83"
+                                       },
+                                       {
+                                           "value":  "500129",
+                                           "label":  "呼姆猴",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500600",
+                                           "label":  "咩呜狼",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500599",
+                                           "label":  "咩嗷仔",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500357",
+                                           "label":  "啵啵丁",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500180",
+                                           "label":  "嘻哈蝠",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500355",
+                                           "label":  "夜猫鸮",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500467",
+                                           "label":  "小岩蹄",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500117",
+                                           "label":  "小星喵",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "照料 93"
+                                       },
+                                       {
+                                           "value":  "500258",
+                                           "label":  "小芽狐",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500557",
+                                           "label":  "小黑小白",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 78"
+                                       },
+                                       {
+                                           "value":  "500255",
+                                           "label":  "尖牙虎",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "元素 83"
+                                       },
+                                       {
+                                           "value":  "500186",
+                                           "label":  "布鲁达",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "浇水 78"
+                                       },
+                                       {
+                                           "value":  "500371",
+                                           "label":  "摩空球",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "照料 88"
+                                       },
+                                       {
+                                           "value":  "500816",
+                                           "label":  "暗夜守望者",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 手工 63"
+                                       },
+                                       {
+                                           "value":  "500516",
+                                           "label":  "木兜兜",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 83"
+                                       },
+                                       {
+                                           "value":  "500517",
+                                           "label":  "林蓬蓬",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 83"
+                                       },
+                                       {
+                                           "value":  "500537",
+                                           "label":  "柯瑞夏",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 手工 78"
+                                       },
+                                       {
+                                           "value":  "500209",
+                                           "label":  "森境鹿",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 伐木 63"
+                                       },
+                                       {
+                                           "value":  "500518",
+                                           "label":  "森浮浮",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 83"
+                                       },
+                                       {
+                                           "value":  "500817",
+                                           "label":  "椒鸡",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 73"
+                                       },
+                                       {
+                                           "value":  "500098",
+                                           "label":  "水岩卫",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "元素 88"
+                                       },
+                                       {
+                                           "value":  "500097",
+                                           "label":  "水岩灵",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "元素 88"
+                                       },
+                                       {
+                                           "value":  "500399",
+                                           "label":  "浮云",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "浇水 73"
+                                       },
+                                       {
+                                           "value":  "500813",
+                                           "label":  "灼加野猪",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 88"
+                                       },
+                                       {
+                                           "value":  "500215",
+                                           "label":  "炎豹",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 88"
+                                       },
+                                       {
+                                           "value":  "500814",
+                                           "label":  "炎鬃霸主",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 燃火 93"
+                                       },
+                                       {
+                                           "value":  "500294",
+                                           "label":  "烈猛鲨",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 78"
+                                       },
+                                       {
+                                           "value":  "500216",
+                                           "label":  "烈豹",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 88"
+                                       },
+                                       {
+                                           "value":  "500214",
+                                           "label":  "燃喵",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 88"
+                                       },
+                                       {
+                                           "value":  "500293",
+                                           "label":  "爆爆鲨",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 78"
+                                       },
+                                       {
+                                           "value":  "500295",
+                                           "label":  "猎燃狂鲨",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 燃火 78"
+                                       },
+                                       {
+                                           "value":  "500812",
+                                           "label":  "猪勇力",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 88"
+                                       },
+                                       {
+                                           "value":  "500130",
+                                           "label":  "环尾猴",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500131",
+                                           "label":  "环影猴",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 手工 88"
+                                       },
+                                       {
+                                           "value":  "500248",
+                                           "label":  "球飞鼠",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500470",
+                                           "label":  "秋日守望者",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 63"
+                                       },
+                                       {
+                                           "value":  "500254",
+                                           "label":  "稚牙虎",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "元素 83"
+                                       },
+                                       {
+                                           "value":  "500179",
+                                           "label":  "竖耳蝠",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500181",
+                                           "label":  "笑面蝠",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500420",
+                                           "label":  "粒扎德",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500421",
+                                           "label":  "粒粒大王",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500419",
+                                           "label":  "粒粒蜥",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500313",
+                                           "label":  "绒心布里尼",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 73"
+                                       },
+                                       {
+                                           "value":  "500358",
+                                           "label":  "绒绒云",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500249",
+                                           "label":  "绒翼鼠",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500601",
+                                           "label":  "羊面悍狼",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 耕作 78"
+                                       },
+                                       {
+                                           "value":  "500247",
+                                           "label":  "茸茸鼠",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 88"
+                                       },
+                                       {
+                                           "value":  "500118",
+                                           "label":  "落星猫",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "照料 93"
+                                       },
+                                       {
+                                           "value":  "500713",
+                                           "label":  "蓝宝刺",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "采矿 83"
+                                       },
+                                       {
+                                           "value":  "500715",
+                                           "label":  "蓝晶刺",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 采矿 83"
+                                       },
+                                       {
+                                           "value":  "500187",
+                                           "label":  "蓝羽西格尼",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 浇水 78"
+                                       },
+                                       {
+                                           "value":  "500714",
+                                           "label":  "蓝角刺",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "采矿 83"
+                                       },
+                                       {
+                                           "value":  "500469",
+                                           "label":  "跳跳稻草人",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 63"
+                                       },
+                                       {
+                                           "value":  "500818",
+                                           "label":  "辣鸡",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "燃火 73"
+                                       },
+                                       {
+                                           "value":  "500468",
+                                           "label":  "重岩蹄",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500605",
+                                           "label":  "长尾啾",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 73"
+                                       },
+                                       {
+                                           "value":  "500364",
+                                           "label":  "阿玛尔蒂亚",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 耕作 78"
+                                       },
+                                       {
+                                           "value":  "500082",
+                                           "label":  "雷冠牦",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "首领 · 伐木 83"
+                                       },
+                                       {
+                                           "value":  "500576",
+                                           "label":  "雷咚咚",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "伐木 78"
+                                       },
+                                       {
+                                           "value":  "500606",
+                                           "label":  "飞信雀",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "耕作 73"
+                                       },
+                                       {
+                                           "value":  "500558",
+                                           "label":  "黑白无安",
+                                           "group":  "弗利斯城邦",
+                                           "badge":  "手工 78"
+                                       },
+                                       {
+                                           "value":  "500041",
+                                           "label":  "三角蜥",
+                                           "group":  "新芽山谷",
+                                           "badge":  "伐木 53"
+                                       },
+                                       {
+                                           "value":  "500066",
+                                           "label":  "兔耳鳐",
+                                           "group":  "新芽山谷",
+                                           "badge":  "浇水 53"
+                                       },
+                                       {
+                                           "value":  "500114",
+                                           "label":  "冰灵仔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 53"
+                                       },
+                                       {
+                                           "value":  "500115",
+                                           "label":  "冰灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 53"
+                                       },
+                                       {
+                                           "value":  "500133",
+                                           "label":  "加多利",
+                                           "group":  "新芽山谷",
+                                           "badge":  "伐木 48"
+                                       },
+                                       {
+                                           "value":  "500134",
+                                           "label":  "加杜",
+                                           "group":  "新芽山谷",
+                                           "badge":  "伐木 48"
+                                       },
+                                       {
+                                           "value":  "500035",
+                                           "label":  "叶冠驼",
+                                           "group":  "新芽山谷",
+                                           "badge":  "伐木 53"
+                                       },
+                                       {
+                                           "value":  "500132",
+                                           "label":  "嘟噜",
+                                           "group":  "新芽山谷",
+                                           "badge":  "照料 53"
+                                       },
+                                       {
+                                           "value":  "500819",
+                                           "label":  "噼啪丁",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 73"
+                                       },
+                                       {
+                                           "value":  "500574",
+                                           "label":  "夜蝠",
+                                           "group":  "新芽山谷",
+                                           "badge":  "锻造 63"
+                                       },
+                                       {
+                                           "value":  "500573",
+                                           "label":  "小夜蝠",
+                                           "group":  "新芽山谷",
+                                           "badge":  "锻造 63"
+                                       },
+                                       {
+                                           "value":  "500043",
+                                           "label":  "小浮蝶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500038",
+                                           "label":  "尾火羊",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 58"
+                                       },
+                                       {
+                                           "value":  "500045",
+                                           "label":  "幻蝶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500304",
+                                           "label":  "库库",
+                                           "group":  "新芽山谷",
+                                           "badge":  "锻造 78"
+                                       },
+                                       {
+                                           "value":  "500305",
+                                           "label":  "库库尔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "锻造 78"
+                                       },
+                                       {
+                                           "value":  "500306",
+                                           "label":  "库库尔克",
+                                           "group":  "新芽山谷",
+                                           "badge":  "锻造 78"
+                                       },
+                                       {
+                                           "value":  "500575",
+                                           "label":  "影蝠",
+                                           "group":  "新芽山谷",
+                                           "badge":  "锻造 63"
+                                       },
+                                       {
+                                           "value":  "500360",
+                                           "label":  "怯影之翼",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 手工 63"
+                                       },
+                                       {
+                                           "value":  "500025",
+                                           "label":  "拉加野猪",
+                                           "group":  "新芽山谷",
+                                           "badge":  "耕作 53"
+                                       },
+                                       {
+                                           "value":  "500353",
+                                           "label":  "旋风鹰",
+                                           "group":  "新芽山谷",
+                                           "badge":  "照料 68"
+                                       },
+                                       {
+                                           "value":  "500220",
+                                           "label":  "星云伊欧",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 63"
+                                       },
+                                       {
+                                           "value":  "500068",
+                                           "label":  "星鳐",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 浇水 53"
+                                       },
+                                       {
+                                           "value":  "500135",
+                                           "label":  "普隆",
+                                           "group":  "新芽山谷",
+                                           "badge":  "伐木 78"
+                                       },
+                                       {
+                                           "value":  "500147",
+                                           "label":  "木灵仔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 53"
+                                       },
+                                       {
+                                           "value":  "500148",
+                                           "label":  "木灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 53"
+                                       },
+                                       {
+                                           "value":  "500046",
+                                           "label":  "木灵苞",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 48"
+                                       },
+                                       {
+                                           "value":  "500064",
+                                           "label":  "柔风鹰",
+                                           "group":  "新芽山谷",
+                                           "badge":  "照料 68"
+                                       },
+                                       {
+                                           "value":  "500185",
+                                           "label":  "森彩灵蝶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 锻造 68"
+                                       },
+                                       {
+                                           "value":  "500002",
+                                           "label":  "水灵仔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 48"
+                                       },
+                                       {
+                                           "value":  "500003",
+                                           "label":  "水灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 48"
+                                       },
+                                       {
+                                           "value":  "500044",
+                                           "label":  "浮蝶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500083",
+                                           "label":  "滚地犰",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 58"
+                                       },
+                                       {
+                                           "value":  "500212",
+                                           "label":  "火岩卫",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 燃火 73"
+                                       },
+                                       {
+                                           "value":  "500211",
+                                           "label":  "火岩灵",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 73"
+                                       },
+                                       {
+                                           "value":  "500005",
+                                           "label":  "火灵仔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 63"
+                                       },
+                                       {
+                                           "value":  "500006",
+                                           "label":  "火灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 63"
+                                       },
+                                       {
+                                           "value":  "500158",
+                                           "label":  "火烈鹰",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 68"
+                                       },
+                                       {
+                                           "value":  "500156",
+                                           "label":  "火花雀",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 53"
+                                       },
+                                       {
+                                           "value":  "500157",
+                                           "label":  "焰火雀",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 53"
+                                       },
+                                       {
+                                           "value":  "500007",
+                                           "label":  "焰灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 63"
+                                       },
+                                       {
+                                           "value":  "500037",
+                                           "label":  "焰羊羊",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 58"
+                                       },
+                                       {
+                                           "value":  "500057",
+                                           "label":  "猪古力",
+                                           "group":  "新芽山谷",
+                                           "badge":  "耕作 53"
+                                       },
+                                       {
+                                           "value":  "500175",
+                                           "label":  "电灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 63"
+                                       },
+                                       {
+                                           "value":  "500166",
+                                           "label":  "电音花",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500093",
+                                           "label":  "目绒兔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 38"
+                                       },
+                                       {
+                                           "value":  "500137",
+                                           "label":  "磐甲兽",
+                                           "group":  "新芽山谷",
+                                           "badge":  "伐木 78"
+                                       },
+                                       {
+                                           "value":  "500932",
+                                           "label":  "耶罗达",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 63"
+                                       },
+                                       {
+                                           "value":  "500084",
+                                           "label":  "覆甲犰",
+                                           "group":  "新芽山谷",
+                                           "badge":  "燃火 58"
+                                       },
+                                       {
+                                           "value":  "500042",
+                                           "label":  "角斗蜥",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 伐木 58"
+                                       },
+                                       {
+                                           "value":  "500040",
+                                           "label":  "铁球蜥",
+                                           "group":  "新芽山谷",
+                                           "badge":  "伐木 53"
+                                       },
+                                       {
+                                           "value":  "500231",
+                                           "label":  "铁鬃霸主",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 耕作 58"
+                                       },
+                                       {
+                                           "value":  "500173",
+                                           "label":  "雷灵仔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 63"
+                                       },
+                                       {
+                                           "value":  "500174",
+                                           "label":  "雷灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 63"
+                                       },
+                                       {
+                                           "value":  "500165",
+                                           "label":  "雷灵朵",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500164",
+                                           "label":  "雷灵苞",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500820",
+                                           "label":  "雷雷云",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 元素 73"
+                                       },
+                                       {
+                                           "value":  "500096",
+                                           "label":  "雾球蛙",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 63"
+                                       },
+                                       {
+                                           "value":  "500095",
+                                           "label":  "雾粘蛙",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 63"
+                                       },
+                                       {
+                                           "value":  "500065",
+                                           "label":  "风剪鹰",
+                                           "group":  "新芽山谷",
+                                           "badge":  "照料 68"
+                                       },
+                                       {
+                                           "value":  "500126",
+                                           "label":  "风灵仔",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 58"
+                                       },
+                                       {
+                                           "value":  "500127",
+                                           "label":  "风灵偶",
+                                           "group":  "新芽山谷",
+                                           "badge":  "元素 58"
+                                       },
+                                       {
+                                           "value":  "500124",
+                                           "label":  "风灵朵",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 73"
+                                       },
+                                       {
+                                           "value":  "500123",
+                                           "label":  "风灵苞",
+                                           "group":  "新芽山谷",
+                                           "badge":  "手工 73"
+                                       },
+                                       {
+                                           "value":  "500067",
+                                           "label":  "飞鳐",
+                                           "group":  "新芽山谷",
+                                           "badge":  "浇水 53"
+                                       },
+                                       {
+                                           "value":  "500933",
+                                           "label":  "黄羽阿尔比",
+                                           "group":  "新芽山谷",
+                                           "badge":  "首领 · 手工 63"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "boss_targets",
+                       "type":  "multi_select",
+                       "presentation":  "card_dropdown",
+                       "group":  "目标与模式",
+                       "label":  "只刷指定首领（可选）",
+                       "description":  "留空巡回全部常规首领；勾选后仅刷所选首领",
+                       "empty_label":  "全部常规首领（不限制）",
+                       "min_select":  0,
+                       "default":  "",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour"
+                                             ],
+                                    "tour_boss":  [
+                                                      "true"
+                                                  ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "500814",
+                                           "label":  "炎鬃霸主",
+                                           "group":  "弗利斯城邦 · 顶配工作首领",
+                                           "badge":  "燃火 93",
+                                           "description":  "全图唯一 93 档燃火主力"
+                                       },
+                                       {
+                                           "value":  "500131",
+                                           "label":  "环影猴",
+                                           "group":  "弗利斯城邦 · 顶配工作首领",
+                                           "badge":  "手工 88",
+                                           "description":  "全图顶配 88 档手工主力"
+                                       },
+                                       {
+                                           "value":  "500715",
+                                           "label":  "蓝晶刺",
+                                           "group":  "弗利斯城邦 · 顶配工作首领",
+                                           "badge":  "采矿 83",
+                                           "description":  "全图顶配 83 档采矿主力"
+                                       },
+                                       {
+                                           "value":  "500082",
+                                           "label":  "雷冠牦",
+                                           "group":  "弗利斯城邦 · 顶配工作首领",
+                                           "badge":  "采矿 83 · 伐木 83",
+                                           "description":  "双高分采矿/伐木主力"
+                                       },
+                                       {
+                                           "value":  "500816",
+                                           "label":  "暗夜守望者",
+                                           "group":  "弗利斯城邦 · 其他首领",
+                                           "badge":  "手工 63 · 元素 63"
+                                       },
+                                       {
+                                           "value":  "500209",
+                                           "label":  "森境鹿",
+                                           "group":  "弗利斯城邦 · 其他首领",
+                                           "badge":  "伐木 63"
+                                       },
+                                       {
+                                           "value":  "500187",
+                                           "label":  "蓝羽西格尼",
+                                           "group":  "弗利斯城邦 · 其他首领",
+                                           "badge":  "浇水 78"
+                                       },
+                                       {
+                                           "value":  "500295",
+                                           "label":  "猎燃狂鲨",
+                                           "group":  "弗利斯城邦 · 其他首领",
+                                           "badge":  "燃火 78 · 浇水 78"
+                                       },
+                                       {
+                                           "value":  "500601",
+                                           "label":  "羊面悍狼",
+                                           "group":  "弗利斯城邦 · 其他首领",
+                                           "badge":  "耕作 78"
+                                       },
+                                       {
+                                           "value":  "500256",
+                                           "label":  "利牙虎",
+                                           "group":  "弗利斯城邦 · 其他首领",
+                                           "badge":  "元素 83"
+                                       },
+                                       {
+                                           "value":  "500231",
+                                           "label":  "铁鬃霸主",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500024",
+                                           "label":  "菜鸡",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "耕作 48 · 照料 48"
+                                       },
+                                       {
+                                           "value":  "500185",
+                                           "label":  "森彩灵蝶",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "锻造 68"
+                                       },
+                                       {
+                                           "value":  "500213",
+                                           "label":  "菇噜噜",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "手工 48 · 锻造 48"
+                                       },
+                                       {
+                                           "value":  "500820",
+                                           "label":  "雷雷云",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "元素 73 · 浇水 73"
+                                       },
+                                       {
+                                           "value":  "500933",
+                                           "label":  "黄羽阿尔比",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "手工 63 · 元素 63"
+                                       },
+                                       {
+                                           "value":  "500360",
+                                           "label":  "怯影之翼",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "手工 63 · 锻造 63"
+                                       },
+                                       {
+                                           "value":  "500068",
+                                           "label":  "星鳐",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "浇水 53"
+                                       },
+                                       {
+                                           "value":  "500367",
+                                           "label":  "晶晶萤",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "耕作 58"
+                                       },
+                                       {
+                                           "value":  "500053",
+                                           "label":  "钻山蜥",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "采矿 68"
+                                       },
+                                       {
+                                           "value":  "500212",
+                                           "label":  "火岩卫",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "燃火 73 · 元素 73"
+                                       },
+                                       {
+                                           "value":  "500370",
+                                           "label":  "音霸蛙",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "手工 58"
+                                       },
+                                       {
+                                           "value":  "500140",
+                                           "label":  "炎晶甲",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "燃火 63 · 采矿 63"
+                                       },
+                                       {
+                                           "value":  "500042",
+                                           "label":  "角斗蜥",
+                                           "group":  "新芽山谷 · 首领",
+                                           "badge":  "伐木 58 · 采矿 58"
+                                       },
+                                       {
+                                           "value":  "daily",
+                                           "label":  "每日词缀首领（未知气息·头目）",
+                                           "group":  "每日与幻域兽（按需勾选）",
+                                           "badge":  "每日随机",
+                                           "description":  "每日刷新的大世界动态词缀首领"
+                                       },
+                                       {
+                                           "value":  "500364",
+                                           "label":  "阿玛尔蒂亚",
+                                           "group":  "每日与幻域兽（按需勾选）",
+                                           "badge":  "幻域兽 · 周限1次",
+                                           "description":  "无异色/闪光/星彩；全图巡回想顺带刷请开下方「巡回包含周限幻域兽」"
+                                       },
+                                       {
+                                           "value":  "500537",
+                                           "label":  "柯瑞夏",
+                                           "group":  "每日与幻域兽（按需勾选）",
+                                           "badge":  "幻域兽 · 周限1次",
+                                           "description":  "无异色/闪光/星彩；全图巡回想顺带刷请开下方「巡回包含周限幻域兽」"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "work_job",
+                       "type":  "multi_select",
+                       "group":  "目标与模式",
+                       "label":  "目标家园工种",
+                       "description":  "支持多选，默认自动锁定当前世界最高档物种",
+                       "default":  "1",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "work"
+                                             ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "1",
+                                           "label":  "燃火"
+                                       },
+                                       {
+                                           "value":  "2",
+                                           "label":  "手工"
+                                       },
+                                       {
+                                           "value":  "3",
+                                           "label":  "伐木"
+                                       },
+                                       {
+                                           "value":  "4",
+                                           "label":  "元素"
+                                       },
+                                       {
+                                           "value":  "5",
+                                           "label":  "耕作"
+                                       },
+                                       {
+                                           "value":  "6",
+                                           "label":  "浇水"
+                                       },
+                                       {
+                                           "value":  "7",
+                                           "label":  "采矿"
+                                       },
+                                       {
+                                           "value":  "9",
+                                           "label":  "照料"
+                                       },
+                                       {
+                                           "value":  "11",
+                                           "label":  "锻造"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "kibo_series",
+                       "type":  "multi_select",
+                       "presentation":  "card_dropdown",
+                       "group":  "目标与模式",
+                       "label":  "指定击杀系列（可选）",
+                       "description":  "留空按下方元素刷怪；勾选后仅击杀所选系列",
+                       "empty_label":  "不限制系列（按元素筛选）",
+                       "min_select":  0,
+                       "default":  "",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "500043+500044+500045+500185",
+                                           "label":  "蝴蝶·小浮蝶/浮蝶/幻蝶/森彩灵蝶"
+                                       },
+                                       {
+                                           "value":  "500132",
+                                           "label":  "嘟噜"
+                                       },
+                                       {
+                                           "value":  "500023+500024",
+                                           "label":  "苗鸡、菜鸡"
+                                       },
+                                       {
+                                           "value":  "500817+500818",
+                                           "label":  "椒鸡、辣鸡"
+                                       },
+                                       {
+                                           "value":  "500896+500897",
+                                           "label":  "蒜绒、蒜鸟"
+                                       },
+                                       {
+                                           "value":  "500093",
+                                           "label":  "目绒兔"
+                                       },
+                                       {
+                                           "value":  "500213",
+                                           "label":  "菇噜噜"
+                                       },
+                                       {
+                                           "value":  "500005+500006+500007",
+                                           "label":  "火灵仔、火灵偶、焰灵偶"
+                                       },
+                                       {
+                                           "value":  "500126+500127+500128",
+                                           "label":  "风灵仔、风灵偶、岚灵偶"
+                                       },
+                                       {
+                                           "value":  "500147+500148+500149",
+                                           "label":  "木灵仔、木灵偶、蔓灵偶"
+                                       },
+                                       {
+                                           "value":  "500114+500115+500116",
+                                           "label":  "冰灵仔、冰灵偶、霜灵偶"
+                                       },
+                                       {
+                                           "value":  "500002+500003+500004",
+                                           "label":  "水灵仔、水灵偶、汐灵偶"
+                                       },
+                                       {
+                                           "value":  "500173+500174+500175",
+                                           "label":  "雷灵仔、雷灵偶、电灵偶"
+                                       },
+                                       {
+                                           "value":  "500120",
+                                           "label":  "哈加"
+                                       },
+                                       {
+                                           "value":  "500035",
+                                           "label":  "叶冠驼"
+                                       },
+                                       {
+                                           "value":  "500123+500124+500125",
+                                           "label":  "风灵苞、风灵朵、岚音花"
+                                       },
+                                       {
+                                           "value":  "500046+500047+500048",
+                                           "label":  "木灵苞、木灵朵、蔓音花"
+                                       },
+                                       {
+                                           "value":  "500164+500165+500166",
+                                           "label":  "雷灵苞、雷灵朵、电音花"
+                                       },
+                                       {
+                                           "value":  "500156+500157+500158",
+                                           "label":  "火花雀、焰火雀、火烈鹰"
+                                       },
+                                       {
+                                           "value":  "500064+500353+500065",
+                                           "label":  "柔风鹰、旋风鹰、风剪鹰"
+                                       },
+                                       {
+                                           "value":  "500092+500001",
+                                           "label":  "伶牙狼、迅狼"
+                                       },
+                                       {
+                                           "value":  "500133+500134",
+                                           "label":  "加多利、加杜"
+                                       },
+                                       {
+                                           "value":  "500207+500208+500209",
+                                           "label":  "棕木鹿、松野鹿、森境鹿"
+                                       },
+                                       {
+                                           "value":  "500206",
+                                           "label":  "驮驮龙"
+                                       },
+                                       {
+                                           "value":  "500365+500366+500367",
+                                           "label":  "萤萤、闪闪萤、晶晶萤"
+                                       },
+                                       {
+                                           "value":  "500129+500130+500131",
+                                           "label":  "呼姆猴、环尾猴、环影猴"
+                                       },
+                                       {
+                                           "value":  "500095+500096",
+                                           "label":  "雾粘蛙、雾球蛙"
+                                       },
+                                       {
+                                           "value":  "500368+500369+500370",
+                                           "label":  "小音浮、乐乐蛙、音霸蛙"
+                                       },
+                                       {
+                                           "value":  "500819+500820",
+                                           "label":  "噼啪丁、雷雷云"
+                                       },
+                                       {
+                                           "value":  "500357+500358",
+                                           "label":  "啵啵丁、绒绒云"
+                                       },
+                                       {
+                                           "value":  "500037+500038+500039",
+                                           "label":  "焰羊羊、尾火羊、炎灼角羊"
+                                       },
+                                       {
+                                           "value":  "500467+500468",
+                                           "label":  "小岩蹄、重岩蹄"
+                                       },
+                                       {
+                                           "value":  "500371",
+                                           "label":  "摩空球"
+                                       },
+                                       {
+                                           "value":  "500058",
+                                           "label":  "焰翎龙"
+                                       },
+                                       {
+                                           "value":  "500605+500606",
+                                           "label":  "长尾啾、飞信雀"
+                                       },
+                                       {
+                                           "value":  "500469+500470",
+                                           "label":  "跳跳稻草人、秋日守望者"
+                                       },
+                                       {
+                                           "value":  "500815+500816",
+                                           "label":  "幽幽稻草人、暗夜守望者"
+                                       },
+                                       {
+                                           "value":  "500247+500248+500249",
+                                           "label":  "茸茸鼠、球飞鼠、绒翼鼠"
+                                       },
+                                       {
+                                           "value":  "500135+500137",
+                                           "label":  "普隆、磐甲兽"
+                                       },
+                                       {
+                                           "value":  "500083+500084+500085",
+                                           "label":  "滚地犰、覆甲犰、熔岩犰"
+                                       },
+                                       {
+                                           "value":  "500051+500052+500053",
+                                           "label":  "岩甲蜥、穿甲蜥、钻山蜥"
+                                       },
+                                       {
+                                           "value":  "500138+500139+500140",
+                                           "label":  "红宝虫、赤晶甲、炎晶甲"
+                                       },
+                                       {
+                                           "value":  "500713+500714+500715",
+                                           "label":  "蓝宝刺、蓝角刺、蓝晶刺"
+                                       },
+                                       {
+                                           "value":  "500066+500067+500068",
+                                           "label":  "兔耳鳐、飞鳐、星鳐"
+                                       },
+                                       {
+                                           "value":  "500117+500118",
+                                           "label":  "小星喵、落星猫"
+                                       },
+                                       {
+                                           "value":  "500354+500355",
+                                           "label":  "小暮鸮、夜猫鸮"
+                                       },
+                                       {
+                                           "value":  "500179+500180+500181",
+                                           "label":  "竖耳蝠、嘻哈蝠、笑面蝠"
+                                       },
+                                       {
+                                           "value":  "500557+500558",
+                                           "label":  "小黑小白、黑白无安"
+                                       },
+                                       {
+                                           "value":  "500214+500215+500216",
+                                           "label":  "燃喵、炎豹、烈豹"
+                                       },
+                                       {
+                                           "value":  "500399",
+                                           "label":  "浮云"
+                                       },
+                                       {
+                                           "value":  "500599+500600+500601",
+                                           "label":  "咩嗷仔、咩呜狼、羊面悍狼"
+                                       },
+                                       {
+                                           "value":  "500211+500212",
+                                           "label":  "火岩灵、火岩卫"
+                                       },
+                                       {
+                                           "value":  "500097+500098",
+                                           "label":  "水岩灵、水岩卫"
+                                       },
+                                       {
+                                           "value":  "500932+500933",
+                                           "label":  "耶罗达、黄羽阿尔比"
+                                       },
+                                       {
+                                           "value":  "500186+500187",
+                                           "label":  "布鲁达、蓝羽西格尼"
+                                       },
+                                       {
+                                           "value":  "500419+500420+500421",
+                                           "label":  "粒粒蜥、粒扎德、粒粒大王"
+                                       },
+                                       {
+                                           "value":  "500254+500255+500256",
+                                           "label":  "稚牙虎、尖牙虎、利牙虎"
+                                       },
+                                       {
+                                           "value":  "500057+500025+500231",
+                                           "label":  "猪古力、拉加野猪、铁鬃霸主"
+                                       },
+                                       {
+                                           "value":  "500812+500813+500814",
+                                           "label":  "猪勇力、灼加野猪、炎鬃霸主"
+                                       },
+                                       {
+                                           "value":  "500516+500517+500518",
+                                           "label":  "木兜兜、林蓬蓬、森浮浮"
+                                       },
+                                       {
+                                           "value":  "500293+500294+500295",
+                                           "label":  "爆爆鲨、烈猛鲨、猎燃狂鲨"
+                                       },
+                                       {
+                                           "value":  "500040+500041+500042",
+                                           "label":  "铁球蜥、三角蜥、角斗蜥"
+                                       },
+                                       {
+                                           "value":  "500576+500082",
+                                           "label":  "雷咚咚、雷冠牦"
+                                       },
+                                       {
+                                           "value":  "500573+500574+500575+500360",
+                                           "label":  "小夜蝠、夜蝠、影蝠、怯影之翼"
+                                       },
+                                       {
+                                           "value":  "500304+500305+500306",
+                                           "label":  "库库、库库尔、库库尔克"
+                                       },
+                                       {
+                                           "value":  "500537",
+                                           "label":  "柯瑞夏"
+                                       },
+                                       {
+                                           "value":  "500364",
+                                           "label":  "阿玛尔蒂亚"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "kibo_hybrid_fallback",
+                       "type":  "checkbox",
+                       "group":  "目标与模式",
+                       "label":  "指定系列冷却时按元素兜底刷怪",
+                       "description":  "勾选指定击杀系列后生效：系列进入刷新冷却时自动按下方元素继续刷怪，并每 4 秒核对指定系列刷新，刷新后立即优先切回",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "kibo_elements",
+                       "type":  "multi_select",
+                       "group":  "目标与模式",
+                       "label":  "按元素筛选",
+                       "description":  "未指定系列或开启「冷却时按元素兜底」时生效，至少保留 1 项",
+                       "min_select":  1,
+                       "default":  "1,2,3,4,5,6,7,8,9",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "1",
+                                           "label":  "火"
+                                       },
+                                       {
+                                           "value":  "2",
+                                           "label":  "风"
+                                       },
+                                       {
+                                           "value":  "3",
+                                           "label":  "地"
+                                       },
+                                       {
+                                           "value":  "4",
+                                           "label":  "木"
+                                       },
+                                       {
+                                           "value":  "5",
+                                           "label":  "冰"
+                                       },
+                                       {
+                                           "value":  "6",
+                                           "label":  "水"
+                                       },
+                                       {
+                                           "value":  "7",
+                                           "label":  "雷"
+                                       },
+                                       {
+                                           "value":  "8",
+                                           "label":  "光"
+                                       },
+                                       {
+                                           "value":  "9",
+                                           "label":  "暗"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "normal_card_priority",
+                       "type":  "ordered_list",
+                       "group":  "星结卡与制卡",
+                       "label":  "普通目标用卡优先级",
+                       "description":  "从上到下优先使用，用完自动顺延下一张",
+                       "empty_hint":  "未设置时将回退到默认档位顺序。",
+                       "default":  "1000001,1000002,1000007,1000003,1000008,1000004,1000006,1000005,1000009",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "1000001",
+                                           "label":  "普通 · 白卡"
+                                       },
+                                       {
+                                           "value":  "1000002",
+                                           "label":  "奇特 · 绿卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000007",
+                                           "label":  "精美 · 绿卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000003",
+                                           "label":  "珍贵 · 蓝卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000008",
+                                           "label":  "出众 · 蓝卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000004",
+                                           "label":  "闪耀 · 紫卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000006",
+                                           "label":  "卓然 · 紫卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000005",
+                                           "label":  "鎏光 · 金卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000009",
+                                           "label":  "无瑕 · 金卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000091",
+                                           "label":  "幻彩 · 彩卡"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "special_card_priority",
+                       "type":  "ordered_list",
+                       "group":  "星结卡与制卡",
+                       "label":  "特殊 / 首领用卡优先级",
+                       "description":  "用于异色、闪光、星彩、稀有和首领目标",
+                       "empty_hint":  "未设置时将回退到默认档位顺序。",
+                       "default":  "1000009,1000005,1000006,1000004,1000008,1000003,1000007,1000002,1000001",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "1000001",
+                                           "label":  "普通 · 白卡"
+                                       },
+                                       {
+                                           "value":  "1000002",
+                                           "label":  "奇特 · 绿卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000007",
+                                           "label":  "精美 · 绿卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000003",
+                                           "label":  "珍贵 · 蓝卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000008",
+                                           "label":  "出众 · 蓝卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000004",
+                                           "label":  "闪耀 · 紫卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000006",
+                                           "label":  "卓然 · 紫卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000005",
+                                           "label":  "鎏光 · 金卡Ⅰ"
+                                       },
+                                       {
+                                           "value":  "1000009",
+                                           "label":  "无瑕 · 金卡Ⅱ"
+                                       },
+                                       {
+                                           "value":  "1000091",
+                                           "label":  "幻彩 · 彩卡"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "fallback_hand_card",
+                       "type":  "checkbox",
+                       "group":  "星结卡与制卡",
+                       "label":  "列表用完后改用手持星结卡",
+                       "description":  "列表均无库存时改用手持卡；关闭则停止",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "shiny_prismatic",
+                       "type":  "checkbox",
+                       "group":  "星结卡与制卡",
+                       "label":  "纯闪光优先用幻彩星结卡",
+                       "description":  "背包有幻彩星结卡时优先用于纯闪光（已有星彩或异色无法使用幻彩卡）",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "auto_craft",
+                       "type":  "checkbox",
+                       "group":  "星结卡与制卡",
+                       "label":  "低库存自动快速制卡",
+                       "description":  "自动补充普通目标优先级第一张星结卡",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "craft_target",
+                       "type":  "integer",
+                       "group":  "星结卡与制卡",
+                       "label":  "自动制卡补足张数",
+                       "description":  "自动制卡与顶栏补卡都会补足到此张数",
+                       "min":  10,
+                       "max":  999,
+                       "step":  10,
+                       "default":  50,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "release_mode",
+                       "type":  "select",
+                       "group":  "抓后自动放生",
+                       "label":  "常规模式抓后放生",
+                       "description":  "用于巡回星结/附近/工作；小玉自动放生按奇波库留强放弱",
+                       "default":  "0",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "0",
+                                           "label":  "不放生"
+                                       },
+                                       {
+                                           "value":  "1",
+                                           "label":  "小玉自动放生"
+                                       },
+                                       {
+                                           "value":  "2",
+                                           "label":  "全部放生"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "dex_release_mode",
+                       "type":  "select",
+                       "group":  "抓后自动放生",
+                       "label":  "补图鉴抓后放生",
+                       "description":  "仅用于补图鉴新抓奇波，特殊/稀有/上锁始终保护",
+                       "default":  "0",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "0",
+                                           "label":  "不放生"
+                                       },
+                                       {
+                                           "value":  "1",
+                                           "label":  "小玉自动放生"
+                                       },
+                                       {
+                                           "value":  "2",
+                                           "label":  "全部放生"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "protect_other_work_mode",
+                       "type":  "select",
+                       "group":  "放生保护规则",
+                       "label":  "工种留存与保护线",
+                       "description":  "按奇波库自动实时对比评分与对口天赋，留强放弱",
+                       "default":  "auto",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "auto",
+                                           "label":  "按奇波库自动"
+                                       },
+                                       {
+                                           "value":  "fixed",
+                                           "label":  "固定分数"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "protect_other_work_score",
+                       "type":  "integer",
+                       "group":  "放生保护规则",
+                       "label":  "其他工种固定保护分",
+                       "description":  "任一工种达此分即保留，0 跟随目标达标线",
+                       "min":  0,
+                       "max":  100,
+                       "step":  5,
+                       "default":  0,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ],
+                                    "protect_other_work_mode":  [
+                                                                    "fixed"
+                                                                ]
+                                }
+                   },
+                   {
+                       "key":  "protect_s_count",
+                       "type":  "integer",
+                       "group":  "放生保护规则",
+                       "label":  "S 级至少几项才保留",
+                       "description":  "仅计恰好为 S 的资质，0 关闭",
+                       "min":  0,
+                       "max":  6,
+                       "step":  1,
+                       "default":  0,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "protect_ss_count",
+                       "type":  "integer",
+                       "group":  "放生保护规则",
+                       "label":  "SS 级至少几项才保留",
+                       "description":  "仅计恰好为 SS 的资质，0 关闭",
+                       "min":  0,
+                       "max":  6,
+                       "step":  1,
+                       "default":  0,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "protect_sss_count",
+                       "type":  "integer",
+                       "group":  "放生保护规则",
+                       "label":  "SSS 级至少几项才保留",
+                       "description":  "仅计 SSS 资质，0 关闭",
+                       "min":  0,
+                       "max":  6,
+                       "step":  1,
+                       "default":  0,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "protect_rank_group",
+                       "type":  "select",
+                       "group":  "放生保护规则",
+                       "label":  "合计哪些资质等级",
+                       "default":  "7",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "3",
+                                           "label":  "S + SS"
+                                       },
+                                       {
+                                           "value":  "5",
+                                           "label":  "S + SSS"
+                                       },
+                                       {
+                                           "value":  "6",
+                                           "label":  "SS + SSS"
+                                       },
+                                       {
+                                           "value":  "7",
+                                           "label":  "S + SS + SSS"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "protect_rank_group_count",
+                       "type":  "integer",
+                       "group":  "放生保护规则",
+                       "label":  "合计至少几项才保留",
+                       "description":  "所选等级项数相加达标即保留，默认任意 1 项 S+ 保护",
+                       "min":  0,
+                       "max":  6,
+                       "step":  1,
+                       "default":  1,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "cards"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "quick_actions",
+                       "type":  "multi_select",
+                       "group":  "顶栏快捷按钮",
+                       "label":  "自定义顶栏展示按钮（最多 3 个）",
+                       "description":  "自由勾选 0～3 个快捷按钮显示在顶栏主按钮旁",
+                       "min_select":  0,
+                       "max_select":  3,
+                       "default":  "toggle_keep_hp",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "toggle_keep_hp",
+                                           "label":  "残血锁 1 血"
+                                       },
+                                       {
+                                           "value":  "tp_special",
+                                           "label":  "直飞特殊 / 未图鉴"
+                                       },
+                                       {
+                                           "value":  "craft_now",
+                                           "label":  "快速补星结卡"
+                                       },
+                                       {
+                                           "value":  "catch_once",
+                                           "label":  "速抓最近一只"
+                                       },
+                                       {
+                                           "value":  "cleanup_now",
+                                           "label":  "手动清理缓存"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "boss_clear_all",
+                       "type":  "checkbox",
+                       "group":  "首领巡回策略",
+                       "label":  "清完今日全部剩余次数为止",
+                       "description":  "仅勾珍稀首领（可含幻兽）时跳过 0/5 连刷至今日清完；混选特殊/补图鉴/指定奇波时按下方巡回轮数停",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour"
+                                             ],
+                                    "tour_boss":  [
+                                                      "true"
+                                                  ]
+                                }
+                   },
+                   {
+                       "key":  "boss_kill_normal",
+                       "type":  "checkbox",
+                       "group":  "首领巡回策略",
+                       "label":  "击杀普通首领刷新",
+                       "description":  "普通色首领击杀以触发刷新，特殊色压血星结",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour"
+                                             ],
+                                    "tour_boss":  [
+                                                      "true"
+                                                  ]
+                                }
+                   },
+                   {
+                       "key":  "boss_catch_work_top",
+                       "type":  "checkbox",
+                       "group":  "首领巡回策略",
+                       "label":  "顶配工作首领普通色也星结",
+                       "description":  "炎鬃霸主/环影猴/蓝晶刺/雷冠牦普通色直接抓",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour"
+                                             ],
+                                    "tour_boss":  [
+                                                      "true"
+                                                  ]
+                                }
+                   },
+                   {
+                       "key":  "work_score_mode",
+                       "type":  "select",
+                       "group":  "工作奇波策略",
+                       "label":  "工种评分达标线",
+                       "description":  "按世界高档自动锁定最高档物种，或按工种自设",
+                       "default":  "auto",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "work"
+                                             ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "auto",
+                                           "label":  "按世界高档"
+                                       },
+                                       {
+                                           "value":  "manual",
+                                           "label":  "按工种单独设"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "work_job_scores",
+                       "type":  "per_option_int",
+                       "source_field":  "work_job",
+                       "group":  "工作奇波策略",
+                       "label":  "各工种评分达标线",
+                       "description":  "用于筛选物种上限，固定分数保护时作留存线",
+                       "min":  1,
+                       "max":  100,
+                       "step":  5,
+                       "default":  60,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "work"
+                                             ],
+                                    "work_score_mode":  [
+                                                            "manual"
+                                                        ]
+                                }
+                   },
+                   {
+                       "key":  "kibo_stop_mode",
+                       "type":  "select",
+                       "group":  "刷怪策略",
+                       "label":  "刷怪停止条件",
+                       "description":  "日常挂机选「持续等刷新」；加入一键每日建议选「清完一轮即停」或「限时停止」",
+                       "default":  "loop",
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                },
+                       "options":  [
+                                       {
+                                           "value":  "loop",
+                                           "label":  "持续等刷新"
+                                       },
+                                       {
+                                           "value":  "once",
+                                           "label":  "清完一轮即停"
+                                       },
+                                       {
+                                           "value":  "timed",
+                                           "label":  "限时停止"
+                                       }
+                                   ]
+                   },
+                   {
+                       "key":  "kibo_stop_minutes",
+                       "type":  "integer",
+                       "group":  "刷怪策略",
+                       "label":  "限时刷怪时长（分钟）",
+                       "min":  5,
+                       "max":  240,
+                       "step":  5,
+                       "default":  20,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ],
+                                    "kibo_stop_mode":  [
+                                                           "timed"
+                                                       ]
+                                }
+                   },
+                   {
+                       "key":  "kibo_keep_flash",
+                       "type":  "checkbox",
+                       "group":  "刷怪策略",
+                       "label":  "保留纯闪光奇波（不抓也不杀）",
+                       "description":  "异色与星彩照常自动星结，勾选后跳过纯闪光",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "kibo_max_diff_on_special",
+                       "type":  "checkbox",
+                       "group":  "刷怪策略",
+                       "label":  "抓特殊奇波前切至最高难度",
+                       "description":  "低难度发现待星结的星闪/异色时，自动切至当前地图最高已解锁难度再抓（战斗中自动回城脱战后切换），抓完切回原难度",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "kibo_kill_boss",
+                       "type":  "checkbox",
+                       "group":  "刷怪策略",
+                       "label":  "优先击杀世界 Boss 奇波",
+                       "description":  "优先处理普通世界 Boss 与「未知气息·头目」",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "kibo_mute",
+                       "type":  "checkbox",
+                       "group":  "刷怪策略",
+                       "label":  "刷怪期间游戏内静音",
+                       "description":  "运行期间静音游戏音乐音效，停止后自动恢复",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "grind"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "always_catch_special",
+                       "type":  "checkbox",
+                       "group":  "捕捉策略",
+                       "label":  "遇到异色 / 闪光 / 星彩必抓",
+                       "description":  "捕捉/巡回模式下均优先星结特殊色，不受筛选限制",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "press_hp",
+                       "type":  "checkbox",
+                       "group":  "捕捉策略",
+                       "label":  "自动星结前先压残血",
+                       "description":  "普通奇波投卡前也压至残血提率；首领始终自动压血，全程防打死",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "require_catchable",
+                       "type":  "checkbox",
+                       "group":  "捕捉策略",
+                       "label":  "仅在客户端判定可星结时提交",
+                       "description":  "减少无效扣卡与报错提示",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "range",
+                       "type":  "integer",
+                       "group":  "捕捉策略",
+                       "label":  "扫描与捕捉范围（米）",
+                       "min":  5,
+                       "max":  120,
+                       "step":  5,
+                       "default":  45,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "max_tries",
+                       "type":  "integer",
+                       "group":  "捕捉策略",
+                       "label":  "单目标最多投卡次数",
+                       "description":  "首领与特殊稀有目标保底至少 12 次重试",
+                       "min":  1,
+                       "max":  20,
+                       "step":  1,
+                       "default":  4,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "catch_limit",
+                       "type":  "integer",
+                       "group":  "捕捉策略",
+                       "label":  "单次捕捉上限（0 不限）",
+                       "min":  0,
+                       "max":  9999,
+                       "step":  5,
+                       "default":  0,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "nearby",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "dual_map",
+                       "type":  "checkbox",
+                       "group":  "巡回与跨图",
+                       "label":  "新芽山谷 / 弗利斯城邦双图轮替",
+                       "description":  "当前大地图跑完一轮后自动跨图切到另一张（巡回与刷怪共用）",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "work",
+                                                 "grind"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "max_passes",
+                       "type":  "integer",
+                       "group":  "巡回与跨图",
+                       "label":  "巡回轮数上限",
+                       "description":  "跑完指定轮数停止；双图轮替时每张图算 1 轮",
+                       "min":  1,
+                       "max":  99,
+                       "step":  1,
+                       "default":  3,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "respawn_wait_sec",
+                       "type":  "integer",
+                       "group":  "巡回与跨图",
+                       "label":  "轮间等待刷新（秒）",
+                       "description":  "其他巡回模式按首站时间补足刷新冷却（野怪 600 秒，0 不等）；工作奇波改为实时查询点位刷新状态，不受此项影响",
+                       "min":  0,
+                       "max":  7200,
+                       "step":  30,
+                       "default":  600,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "settle_sec",
+                       "type":  "number",
+                       "group":  "巡回与跨图",
+                       "label":  "传送落地等待（秒）",
+                       "min":  0.5,
+                       "max":  10,
+                       "step":  0.5,
+                       "default":  2,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "stay_sec",
+                       "type":  "number",
+                       "group":  "巡回与跨图",
+                       "label":  "单点最长停留（秒）",
+                       "min":  2,
+                       "max":  60,
+                       "step":  1,
+                       "default":  8,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "play"
+                                                   ],
+                                    "mode":  [
+                                                 "tour",
+                                                 "work"
+                                             ]
+                                }
+                   },
+                   {
+                       "key":  "auto_map_reload_vram",
+                       "type":  "checkbox",
+                       "group":  "防卡顿与显存清理",
+                       "label":  "高显存自动跨图清缓存",
+                       "description":  "显存过高时自动切图卸载并返回原站点",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "vram_reload_gb",
+                       "type":  "number",
+                       "group":  "防卡顿与显存清理",
+                       "label":  "显存触发阈值（GB，0 = 自动）",
+                       "description":  "0 按总显存 72% 自适应估算（3.5～9.0 GB）",
+                       "min":  0,
+                       "max":  32,
+                       "step":  0.5,
+                       "default":  0,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ],
+                                    "auto_map_reload_vram":  [
+                                                                 "true"
+                                                             ]
+                                }
+                   },
+                   {
+                       "key":  "keep_one_hp",
+                       "type":  "checkbox",
+                       "group":  "大世界手抓辅助（通用）",
+                       "label":  "大世界常驻锁 1 血",
+                       "description":  "与顶栏快捷按钮同步，手打防误杀；仅对大世界可星结奇波生效，进副本自动暂停",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "keep_hp_radius",
+                       "type":  "integer",
+                       "group":  "大世界手抓辅助（通用）",
+                       "label":  "锁血半径（米）",
+                       "min":  5,
+                       "max":  100,
+                       "step":  5,
+                       "default":  35,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ],
+                                    "keep_one_hp":  [
+                                                        "true"
+                                                    ]
+                                }
+                   },
+                   {
+                       "key":  "keep_hp_boss",
+                       "type":  "checkbox",
+                       "group":  "大世界手抓辅助（通用）",
+                       "label":  "锁血包含首领",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ],
+                                    "keep_one_hp":  [
+                                                        "true"
+                                                    ]
+                                }
+                   },
+                   {
+                       "key":  "keep_hp_special_only",
+                       "type":  "checkbox",
+                       "group":  "大世界手抓辅助（通用）",
+                       "label":  "仅锁异色 / 闪光 / 星彩",
+                       "default":  false,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ],
+                                    "keep_one_hp":  [
+                                                        "true"
+                                                    ]
+                                }
+                   },
+                   {
+                       "key":  "kibo_alt_kill",
+                       "type":  "checkbox",
+                       "group":  "大世界手抓辅助（通用）",
+                       "label":  "大世界【Alt+右键】快捷击杀奇波",
+                       "description":  "快速击杀 50 米内普通奇波，始终保护特殊与纯闪光",
+                       "default":  true,
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "hotkey_toggle",
+                       "type":  "hotkey",
+                       "group":  "快捷键",
+                       "label":  "启停自动星结 / 刷怪",
+                       "default":  {
+                                       "key":  25,
+                                       "control":  false,
+                                       "alt":  false,
+                                       "shift":  false
+                                   },
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "hotkey_catch_once",
+                       "type":  "hotkey",
+                       "group":  "快捷键",
+                       "label":  "单次速抓最近目标",
+                       "default":  {
+                                       "key":  21,
+                                       "control":  false,
+                                       "alt":  false,
+                                       "shift":  false
+                                   },
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ]
+                                }
+                   },
+                   {
+                       "key":  "hotkey_keep_hp",
+                       "type":  "hotkey",
+                       "group":  "快捷键",
+                       "label":  "手动触发一次锁 1 血",
+                       "default":  {
+                                       "key":  0,
+                                       "control":  false,
+                                       "alt":  false,
+                                       "shift":  false
+                                   },
+                       "when":  {
+                                    "ui_section":  [
+                                                       "advanced"
+                                                   ]
+                                }
+                   }
+               ],
+    "actions":  [
+                    {
+                        "id":  "tour_special",
+                        "label":  "特殊奇波",
+                        "toggle_field":  "tour_special",
+                        "variant":  "task_toggle",
+                        "when":  {
+                                     "mode":  [
+                                                  "tour"
+                                              ]
+                                 }
+                    },
+                    {
+                        "id":  "tour_boss",
+                        "label":  "珍稀首领",
+                        "toggle_field":  "tour_boss",
+                        "variant":  "task_toggle",
+                        "when":  {
+                                     "mode":  [
+                                                  "tour"
+                                              ]
+                                 }
+                    },
+                    {
+                        "id":  "tour_mythical",
+                        "label":  "幻兽",
+                        "toggle_field":  "tour_mythical",
+                        "variant":  "task_toggle",
+                        "when":  {
+                                     "mode":  [
+                                                  "tour"
+                                              ]
+                                 }
+                    },
+                    {
+                        "id":  "tour_dex",
+                        "label":  "补图鉴",
+                        "toggle_field":  "tour_dex",
+                        "variant":  "task_toggle",
+                        "when":  {
+                                     "mode":  [
+                                                  "tour"
+                                              ]
+                                 }
+                    },
+                    {
+                        "id":  "tour_species",
+                        "label":  "指定奇波",
+                        "toggle_field":  "tour_species",
+                        "variant":  "task_toggle",
+                        "when":  {
+                                     "mode":  [
+                                                  "tour"
+                                              ]
+                                 }
+                    },
+                    {
+                        "id":  "start",
+                        "label":  "启动",
+                        "variant":  "primary",
+                        "label_by_field":  "mode",
+                        "label_map":  {
+                                          "tour":  "启动巡回",
+                                          "grind":  "启动刷怪",
+                                          "work":  "启动工作奇波",
+                                          "nearby":  "启动附近星结"
+                                      },
+                        "when_state":  [
+                                           "!running",
+                                           "!loading"
+                                       ],
+                        "values":  {
+                                       "action":  "start"
+                                   }
+                    },
+                    {
+                        "id":  "stop",
+                        "label":  "停止",
+                        "variant":  "danger",
+                        "when_state":  [
+                                           "running",
+                                           "loading"
+                                       ],
+                        "save_fields":  false,
+                        "values":  {
+                                       "action":  "stop"
+                                   }
+                    },
+                    {
+                        "id":  "toggle_keep_hp",
+                        "label":  "残血锁 1 血",
+                        "active_label":  "残血锁 1 血 · 已开",
+                        "toggle_field":  "keep_one_hp",
+                        "variant":  "subtle",
+                        "show_if_selected_in":  "quick_actions"
+                    },
+                    {
+                        "id":  "tp_special",
+                        "label":  "直飞特殊 / 未图鉴",
+                        "variant":  "subtle",
+                        "when_state":  [
+                                           "!running",
+                                           "!loading"
+                                       ],
+                        "show_if_selected_in":  "quick_actions",
+                        "save_fields":  false,
+                        "values":  {
+                                       "action":  "tp_special"
+                                   }
+                    },
+                    {
+                        "id":  "craft_now",
+                        "label":  "快速补星结卡",
+                        "variant":  "subtle",
+                        "show_if_selected_in":  "quick_actions",
+                        "save_fields":  false,
+                        "values":  {
+                                       "action":  "craft_now"
+                                   }
+                    },
+                    {
+                        "id":  "catch_once",
+                        "label":  "速抓最近一只",
+                        "variant":  "subtle",
+                        "when_state":  [
+                                           "!running",
+                                           "!loading"
+                                       ],
+                        "show_if_selected_in":  "quick_actions",
+                        "save_fields":  false,
+                        "values":  {
+                                       "action":  "catch_once"
+                                   }
+                    },
+                    {
+                        "id":  "cleanup_now",
+                        "label":  "手动清理缓存",
+                        "variant":  "subtle",
+                        "show_if_selected_in":  "quick_actions",
+                        "save_fields":  false,
+                        "values":  {
+                                       "action":  "cleanup_now"
+                                   }
+                    }
+                ]
+}

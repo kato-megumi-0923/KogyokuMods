@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "title": "倍攻",
+  "description": "启用后，本机玩家造成的每次伤害按设定次数重复结算；只放大自己打出的伤害，不影响受到的伤害。",
+  "fields": [
+    {
+      "key": "enabled",
+      "type": "checkbox",
+      "label": "启用倍攻",
+      "description": "关闭后立即恢复原始伤害。",
+      "default": false
+    },
+    {
+      "key": "count",
+      "type": "integer",
+      "label": "伤害倍率（倍）",
+      "description": "每次命中的总结算次数，范围 1–20；1 为原始伤害，5 即 5 倍（原生伤害重放，不修改单次伤害数值；已收紧上限以防高频重放风险）。",
+      "min": 1,
+      "max": 20,
+      "step": 1,
+      "default": 5
+    }
+  ]
+}
