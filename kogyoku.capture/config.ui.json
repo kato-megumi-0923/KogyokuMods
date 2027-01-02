@@ -3250,6 +3250,25 @@
       }
     },
     {
+      "key": "boss_max_diff",
+      "type": "checkbox",
+      "group": "首领巡回策略",
+      "label": "刷首领前自动切至最高世界等级",
+      "description": "启动首领巡回或跨图进入另一大世界时，若当前地图低于已解锁最高世界等级，自动切至最高档（战斗中自动脱战切换）",
+      "default": true,
+      "when": {
+        "ui_section": [
+          "play"
+        ],
+        "mode": [
+          "tour"
+        ],
+        "tour_boss": [
+          "true"
+        ]
+      }
+    },
+    {
       "key": "work_score_mode",
       "type": "select",
       "group": "工作奇波策略",

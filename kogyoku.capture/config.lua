@@ -168,6 +168,7 @@ function M.init(deps)
       boss_clear_all = cfg_bool(ctx, "boss_clear_all", true),
       boss_kill_normal = cfg_bool(ctx, "boss_kill_normal", true),
       boss_catch_work_top = cfg_bool(ctx, "boss_catch_work_top", true),
+      boss_max_diff = cfg_bool(ctx, "boss_max_diff", true),
       boss_include_mythical = (mode == "tour") and tour_mythical or legacy_myth,
       -- 工作奇波与自动放生（支持多选工种与分工作筛选线，编号含 1..7, 9, 11）
       work_job = work_jobs[1] or 1,

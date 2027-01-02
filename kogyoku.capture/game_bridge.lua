@@ -4101,7 +4101,143 @@ function M.read_state_file(name)
   return (ok and type(text) == "string") and text or ""
 end
 
-M._ver = 50
+-- 检测本机主角当前是否处于战斗中（用于切世界等级前判断是否需要跨图脱战）
+function M.is_in_battle()
+  local in_b = false
+  local reason = ""
+  pcall(function()
+    local az = CS.Lens.Gameplay.Modules.Azur.AzurWorld
+    local bm = az and az.BattleMgr or nil
+    if bm and bm.IsInBattle ~= nil then
+      local pm = az.playerMgr
+      local pd = pm and pm.myPlayerUnitAdapter or nil
+      if pd then
+        local ok_mc, main = pcall(function() return pd:GetPlayerMainControl(false) end)
+        if ok_mc and main then
+          local ok_v, valid = pcall(function() return main:IsValid() end)
+          if ok_v and valid == true then
+            local ok_ib, ib = pcall(function() return bm:IsInBattle(main) end)
+            if ok_ib and ib == true then
+              in_b = true
+              reason = "mainInBattle"
+              return
+            end
+          end
+        end
+        local ok_e, ent = pcall(function() return pd:GetEntity() end)
+        if ok_e and ent then
+          local data = ent.data
+          if data then
+            local ok_st, st = pcall(function() return data:get_isInBattleSwtichState() end)
+            if ok_st and st == true then
+              in_b = true
+              reason = "playerBattleState"
+              return
+            end
+          end
+        end
+      end
+    end
+  end)
+  if in_b then return "1|" .. reason end
+  return "0|"
+end
+
+local TOUR_DIFF_STATE_KEY = "__kogyoku_capture_tour_diff"
+
+-- 查询指定大世界地图当前世界等级与最高已解锁世界等级，返回 "cur|max"；不可用返回 ""
+function M.world_diff_info(map_id)
+  map_id = math.floor(safe_num(map_id, 0))
+  if map_id <= 0 then map_id = current_world_id() end
+  if map_id <= 0 then return "" end
+  if type(L_WorldMapLvStore) ~= "table" or not L_WorldMapLvStore.getNowLevel then return "" end
+  local ok_cur, cur = pcall(function() return L_WorldMapLvStore:getNowLevel(map_id) end)
+  cur = math.floor(safe_num(ok_cur and cur or 0, 0))
+  local ok_b, builder = pcall(function() return CS.Lens.Gameplay.UI.MapLvTabDataBuilder end)
+  if not ok_b or not builder then return "" end
+  local ok_t, tabs = pcall(function() return builder.FromWorldDifficultyCityTable(map_id, cur) end)
+  if not ok_t or not tabs then return "" end
+  local cnt = math.floor(safe_num(tabs.Count, 0))
+  if cnt <= 0 then return "" end
+  local max_lv = 0
+  for i = 0, cnt - 1 do
+    local item = tabs[i]
+    if item and item.isUnlocked == true then
+      local lv = math.floor(safe_num(item.difficultLv, 0))
+      if lv > max_lv then max_lv = lv end
+    end
+  end
+  if cur > max_lv then max_lv = cur end
+  if cur <= 0 or max_lv <= 0 then return "" end
+  return string.format("%d|%d", cur, max_lv)
+end
+
+-- 发起指定大世界地图的世界等级切换请求
+function M.world_diff_req(map_id, target_lv)
+  map_id = math.floor(safe_num(map_id, 0))
+  target_lv = math.floor(safe_num(target_lv, 0))
+  if map_id <= 0 or target_lv <= 0 then return "err:bad_args" end
+  if type(L_WorldMapLvStore) ~= "table" or not L_WorldMapLvStore.req_worldMapLevel then
+    return "err:no_store"
+  end
+  local st = { done = false, err = -1, map_id = map_id, target = target_lv }
+  rawset(_G, TOUR_DIFF_STATE_KEY, st)
+  local ok_req, req_err = pcall(function()
+    L_WorldMapLvStore:req_worldMapLevel(map_id, target_lv, function(rspData, errorCode)
+      local succ = (L_Const and L_Const.errorCode and L_Const.errorCode.ErrCodeSucc) or 0
+      local is_ok = (errorCode == nil) or (errorCode == 0) or (errorCode == succ)
+      st.done = true
+      st.err = is_ok and 0 or math.floor(safe_num(errorCode, -1))
+    end)
+  end)
+  if not ok_req then
+    rawset(_G, TOUR_DIFF_STATE_KEY, nil)
+    return "err:" .. tostring(req_err)
+  end
+  return "ok"
+end
+
+-- 轮询世界等级切换结果，同时关闭可能弹出的切换提示弹窗
+function M.world_diff_poll(map_id, target_lv)
+  map_id = math.floor(safe_num(map_id, 0))
+  target_lv = math.floor(safe_num(target_lv, 0))
+  if type(L_UI) == "table" and L_UI.close then
+    for _, pname in ipairs({ "PageWorldLevelChange", "PageWorldMapLvDifficultyChange", "pageWorldLevelChange", "pageWorldMapLvDifficultyChange" }) do
+      local ok_o, opened = pcall(function()
+        return (L_UI.checkPageOpen and L_UI:checkPageOpen(pname)) or (L_UI.checkPageShown and L_UI:checkPageShown(pname))
+      end)
+      if ok_o and opened == true then
+        pcall(function() L_UI:close(pname) end)
+      end
+    end
+  end
+  local cur = 0
+  if type(L_WorldMapLvStore) == "table" and L_WorldMapLvStore.getNowLevel then
+    local ok_c, v = pcall(function() return L_WorldMapLvStore:getNowLevel(map_id) end)
+    cur = math.floor(safe_num(ok_c and v or 0, 0))
+  end
+  local st = rawget(_G, TOUR_DIFF_STATE_KEY)
+  if st and st.done then
+    if st.err ~= 0 then
+      return string.format("error|%d|%d", math.floor(safe_num(st.err, -1)), cur)
+    end
+    if cur == target_lv then
+      return string.format("done|%d", cur)
+    end
+    return string.format("syncing|%d", cur)
+  end
+  if cur == target_lv and target_lv > 0 then
+    return string.format("done|%d", cur)
+  end
+  return string.format("pending|%d", cur)
+end
+
+function M.world_diff_clear()
+  rawset(_G, TOUR_DIFF_STATE_KEY, nil)
+  return "ok"
+end
+
+M._ver = 51
 package.loaded["__kogyoku_capture"] = M
 return "ok"
 ]]

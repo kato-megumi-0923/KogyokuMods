@@ -178,6 +178,8 @@ local run = {
   tp_holding = false,  -- 是否正在探测落点或等待原生传送到位
   reload = nil,        -- 高显存跨图清缓存现场 { origin_world, transit_world, resume_phase, before_mb, source, ... }
   revive = nil,        -- 队伍角色阵亡回主城复活现场 { origin_world, revive_world, same_map, resume_phase, ... }
+  boss_diff = nil,     -- 首领巡回切至最高世界等级现场 { origin_world, from_lv, target_lv, stage, ... }
+  boss_diff_checked = {}, -- 本次运行已核验/切换过最高世界等级的大世界地图 [world_id] = true
   next_revive_check = 0,
   revive_cooldown_until = 0,
   route = {},
@@ -443,6 +445,9 @@ local function stop_run(g, reason, keep_one_hp, ctx)
   run.kill_last_hp = {}
   run.kill_last_progress = {}
   run.boss_last_switch_at = 0
+  run.boss_diff = nil
+  run.boss_diff_checked = {}
+  pcall(call_bridge, g, "world_diff_clear()")
   run.uncatchable_wait = {}
   run.approach_tries = {}
   run.approach_target_uuid = nil
@@ -653,6 +658,8 @@ local function start_run(g, opts, once_mode, force_boss_clear, force_grind, ctx)
   run.boss_wait_target_t = 0
   run.boss_last_switch_at = 0
   run.boss_summary = nil
+  run.boss_diff = nil
+  run.boss_diff_checked = {}
   run.target_tries = {}
   run.target_cooldown_until = {}
   run.work_refresh_next = 0

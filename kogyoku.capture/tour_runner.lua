@@ -28,6 +28,286 @@ function M.init(deps)
   local REVIVE_BACK_RETRY = 12.0
   local REVIVE_BACK_TIMEOUT = 30.0
   local REVIVE_BACK_SETTLE = 1.5
+  local BOSS_DIFF_REQ_TIMEOUT = 12.0
+  local BOSS_DIFF_SETTLE_SEC = 2.5
+  local BOSS_DIFF_OUT_TIMEOUT = 25.0
+  local BOSS_DIFF_OUT_SETTLE = 1.5
+  local BOSS_DIFF_BACK_RETRY = 15.0
+  local BOSS_DIFF_BACK_TIMEOUT = 40.0
+  local BOSS_DIFF_BACK_SETTLE = 2.0
+
+  local function parse_world_diff_info(raw)
+    if type(raw) ~= "string" or raw == "" then return nil end
+    local cur_s, max_s = raw:match("^(%d+)|(%d+)$")
+    local cur_lv, max_lv = tonumber(cur_s) or 0, tonumber(max_s) or 0
+    if cur_lv <= 0 or max_lv <= 0 then return nil end
+    return cur_lv, max_lv
+  end
+
+  local function parse_world_diff_poll(raw)
+    if type(raw) ~= "string" or raw == "" then return "pending", 0, 0 end
+    local kind, a, b = raw:match("^([^|]+)|([^|]*)|?(.*)$")
+    if kind == "done" then return "done", tonumber(a) or 0, 0 end
+    if kind == "error" then return "error", tonumber(a) or -1, tonumber(b) or 0 end
+    if kind == "syncing" then return "syncing", tonumber(a) or 0, 0 end
+    return "pending", tonumber(a) or 0, 0
+  end
+
+  local function finish_boss_diff(g, ctx, sw, ok, err_reason)
+    pcall(call_bridge, g, "world_diff_clear()")
+    run.boss_diff = nil
+    run.boss_diff_checked = run.boss_diff_checked or {}
+    if sw and sw.origin_world and sw.origin_world > 0 then
+      run.boss_diff_checked[sw.origin_world] = true
+    end
+    local wname = config.world_display_name(sw and sw.origin_world or world.id)
+    if ok then
+      run.note = string.format("%s已切至最高世界等级 Lv.%d，继续首领巡回", wname, sw.target_lv)
+      if ctx and ctx.log then
+        ctx.log(string.format("首领难度切换 · %s(%d) 已切至最高已解锁世界等级 Lv.%d（原 Lv.%d）",
+          wname, sw.origin_world, sw.target_lv, sw.from_lv))
+      end
+    else
+      run.note = string.format("%s切最高世界等级失败，按原等级 Lv.%d 继续巡回", wname, sw.from_lv)
+      if ctx and ctx.log then
+        ctx.log(string.format("首领难度切换 · %s(%d) 切换 Lv.%d→Lv.%d 失败(%s)，已按原等级继续",
+          wname, sw.origin_world, sw.from_lv, sw.target_lv, tostring(err_reason or "unknown")))
+      end
+    end
+    run.phase = (sw and sw.resume_phase) or "travel"
+  end
+
+  local function start_boss_diff_transit_out(g, ctx, sw, reason_text)
+    local raw_city = call_bridge(g, string.format("pick_reload_city(%d)", sw.origin_world))
+    local transit_wid = math.floor(tonumber(raw_city) or 0)
+    if transit_wid <= 0 or transit_wid == sw.origin_world then
+      return false
+    end
+    local tr = call_bridge(g, string.format("transfer_map(%d)", transit_wid))
+    if tr ~= "ok" then
+      if ctx and ctx.log then
+        ctx.log(string.format("首领难度切换 · 传往%s(%d)脱战失败(%s)",
+          config.world_display_name(transit_wid), transit_wid, tostring(tr or "nil")))
+      end
+      return false
+    end
+    sw.used_transit = true
+    sw.transit_world = transit_wid
+    sw.stage = "transit_out"
+    sw.stage_since = runtime.elapsed
+    sw.arrived_at = 0
+    run.note = string.format("战斗中，前往%s脱战后切至最高世界等级 Lv.%d…",
+      config.world_display_name(transit_wid), sw.target_lv)
+    if ctx and ctx.log then
+      ctx.log(string.format("首领难度切换 · %s，正在传往%s(%d)脱战后再切%s(%d)至 Lv.%d",
+        reason_text or "当前处于战斗中",
+        config.world_display_name(transit_wid), transit_wid,
+        config.world_display_name(sw.origin_world), sw.origin_world, sw.target_lv))
+    end
+    return true
+  end
+
+  local function start_boss_diff_transit_back(g, ctx, sw)
+    local tr = call_bridge(g, string.format("transfer_map(%d)", sw.origin_world))
+    sw.stage = "transit_back"
+    sw.stage_since = runtime.elapsed
+    sw.back_arrived_at = 0
+    sw.retried_back = false
+    if tr ~= "ok" and ctx and ctx.log then
+      ctx.log(string.format("首领难度切换 · 返回%s(%d)初次请求失败(%s)，将自动重试",
+        config.world_display_name(sw.origin_world), sw.origin_world, tostring(tr or "nil")))
+    end
+    run.note = sw.failed
+      and string.format("切最高等级失败，正在返回%s继续巡回…", config.world_display_name(sw.origin_world))
+      or string.format("已切至最高世界等级 Lv.%d，正在返回%s…", sw.target_lv, config.world_display_name(sw.origin_world))
+  end
+
+  local function maybe_start_boss_max_diff(g, ctx, opts)
+    if not opts or opts.boss_max_diff == false then return false end
+    if not world_state.has_boss_in_run(run.mode, opts) then return false end
+    if run.boss_diff then return false end
+    if not world.valid or world.loading then return false end
+    local wid = world.id or 0
+    if wid ~= 100 and wid ~= 101 then return false end
+    run.boss_diff_checked = run.boss_diff_checked or {}
+    if run.boss_diff_checked[wid] then return false end
+
+    local raw = call_bridge(g, string.format("world_diff_info(%d)", wid))
+    local cur_lv, max_lv = parse_world_diff_info(raw)
+    if not cur_lv or not max_lv then
+      -- 桥接未返回有效难度信息时本次标记已检查，避免每帧重复查询
+      run.boss_diff_checked[wid] = true
+      return false
+    end
+    if cur_lv >= max_lv then
+      run.boss_diff_checked[wid] = true
+      if ctx and ctx.log then
+        ctx.log(string.format("首领难度检查 · %s(%d) 已处于最高已解锁世界等级 Lv.%d",
+          config.world_display_name(wid), wid, cur_lv))
+      end
+      return false
+    end
+
+    run.boss_diff = {
+      origin_world = wid,
+      from_lv = cur_lv,
+      target_lv = max_lv,
+      resume_phase = "travel",
+      stage = "check_battle",
+      stage_since = runtime.elapsed,
+      used_transit = false,
+      transit_world = 0,
+      arrived_at = 0,
+      back_arrived_at = 0,
+      retried_back = false,
+      failed = false,
+      fail_reason = "",
+    }
+    run.phase = "boss_diff"
+    run.note = string.format("正在将%s世界等级由 Lv.%d 切至最高档 Lv.%d…",
+      config.world_display_name(wid), cur_lv, max_lv)
+    if ctx and ctx.log then
+      ctx.log(string.format("首领难度切换 · %s(%d) 当前世界等级 Lv.%d < 最高已解锁 Lv.%d，自动切换至最高档",
+        config.world_display_name(wid), wid, cur_lv, max_lv))
+    end
+    return true
+  end
+
+  local function step_boss_diff(g, ctx, opts)
+    local sw = run.boss_diff
+    if not sw then
+      run.phase = "travel"
+      return
+    end
+    local now = runtime.elapsed
+
+    if sw.stage == "check_battle" then
+      local cur_lv = parse_world_diff_info(call_bridge(g, string.format("world_diff_info(%d)", sw.origin_world)))
+      if cur_lv and cur_lv == sw.target_lv then
+        finish_boss_diff(g, ctx, sw, true)
+        return
+      end
+      local raw_b = tostring(call_bridge(g, "is_in_battle()") or "")
+      local in_b, reason = raw_b:match("^([01])|(.*)$")
+      if in_b == "1" and not sw.used_transit then
+        if start_boss_diff_transit_out(g, ctx, sw, "检测到战斗中(" .. (reason ~= "" and reason or "combat") .. ")") then
+          return
+        end
+      end
+      sw.stage = "request"
+      sw.stage_since = now
+    end
+
+    if sw.stage == "transit_out" then
+      if world.id == sw.transit_world and world.valid and not world.loading then
+        if sw.arrived_at <= 0 then
+          sw.arrived_at = now
+        end
+        if (now - sw.arrived_at) < BOSS_DIFF_OUT_SETTLE then
+          run.note = string.format("已抵达%s脱战，准备切至最高世界等级 Lv.%d…",
+            config.world_display_name(sw.transit_world), sw.target_lv)
+          return
+        end
+        sw.stage = "request"
+        sw.stage_since = now
+      elseif (now - sw.stage_since) >= BOSS_DIFF_OUT_TIMEOUT then
+        finish_boss_diff(g, ctx, sw, false, "transit_out_timeout")
+        return
+      else
+        run.note = string.format("正在前往%s脱战以切换世界等级…", config.world_display_name(sw.transit_world))
+        return
+      end
+    end
+
+    if sw.stage == "request" then
+      local res = call_bridge(g, string.format("world_diff_req(%d,%d)", sw.origin_world, sw.target_lv))
+      if res ~= "ok" then
+        if sw.used_transit and world.id ~= sw.origin_world then
+          sw.failed = true
+          sw.fail_reason = tostring(res or "req_failed")
+          start_boss_diff_transit_back(g, ctx, sw)
+        else
+          finish_boss_diff(g, ctx, sw, false, tostring(res or "req_failed"))
+        end
+        return
+      end
+      sw.stage = "wait_rsp"
+      sw.stage_since = now
+      run.note = string.format("正在切换%s世界等级至最高档 Lv.%d…",
+        config.world_display_name(sw.origin_world), sw.target_lv)
+      return
+    end
+
+    if sw.stage == "wait_rsp" then
+      local pstate, pval = parse_world_diff_poll(call_bridge(g, string.format("world_diff_poll(%d,%d)", sw.origin_world, sw.target_lv)))
+      if pstate == "done" then
+        pcall(call_bridge, g, "world_diff_clear()")
+        if sw.used_transit and world.id ~= sw.origin_world then
+          start_boss_diff_transit_back(g, ctx, sw)
+        else
+          sw.stage = "settle"
+          sw.stage_since = now
+          run.note = string.format("已切换至最高世界等级 Lv.%d，等待首领刷新…", sw.target_lv)
+        end
+        return
+      elseif pstate == "error" or (now - sw.stage_since) >= BOSS_DIFF_REQ_TIMEOUT then
+        local err_tag = pstate == "error" and ("err=" .. tostring(pval)) or "timeout"
+        pcall(call_bridge, g, "world_diff_clear()")
+        if not sw.used_transit and pstate == "error" then
+          if start_boss_diff_transit_out(g, ctx, sw, "原地切难度被拒绝(" .. err_tag .. ")") then
+            return
+          end
+        end
+        if sw.used_transit and world.id ~= sw.origin_world then
+          sw.failed = true
+          sw.fail_reason = err_tag
+          start_boss_diff_transit_back(g, ctx, sw)
+        else
+          finish_boss_diff(g, ctx, sw, false, err_tag)
+        end
+        return
+      end
+      run.note = string.format("正在等待%s世界等级切换至 Lv.%d…",
+        config.world_display_name(sw.origin_world), sw.target_lv)
+      return
+    end
+
+    if sw.stage == "settle" then
+      if (now - sw.stage_since) < BOSS_DIFF_SETTLE_SEC then
+        run.note = string.format("已切换至最高世界等级 Lv.%d，等待首领刷新…", sw.target_lv)
+        return
+      end
+      finish_boss_diff(g, ctx, sw, true)
+      return
+    end
+
+    if sw.stage == "transit_back" then
+      if world.id == sw.origin_world and world.valid and not world.loading then
+        if sw.back_arrived_at <= 0 then
+          sw.back_arrived_at = now
+        end
+        if (now - sw.back_arrived_at) < BOSS_DIFF_BACK_SETTLE then
+          run.note = string.format("已返回%s，等待场景稳定…", config.world_display_name(sw.origin_world))
+          return
+        end
+        finish_boss_diff(g, ctx, sw, not sw.failed, sw.fail_reason)
+        return
+      end
+      local elapsed_back = now - sw.stage_since
+      if not sw.retried_back and elapsed_back >= BOSS_DIFF_BACK_RETRY and world.valid and not world.loading then
+        sw.retried_back = true
+        if ctx and ctx.log then
+          ctx.log(string.format("首领难度切换 · 返回%s(%d)等待较久，重试传送",
+            config.world_display_name(sw.origin_world), sw.origin_world))
+        end
+        pcall(call_bridge, g, string.format("transfer_map(%d)", sw.origin_world))
+      elseif elapsed_back >= BOSS_DIFF_BACK_TIMEOUT then
+        stop_run(g, string.format("切世界等级后返回%s超时，已自动停止",
+          config.world_display_name(sw.origin_world)), opts.keep_one_hp, ctx)
+      end
+      return
+    end
+  end
 
   -- ---- 巡回主状态机 ----
   local function step_run(g, ctx, opts)
@@ -191,6 +471,12 @@ function M.init(deps)
       elseif runtime.elapsed >= rl.deadline then
         stop_run(g, "跨图清显存返回原地图超时，已自动停止", opts.keep_one_hp, ctx)
       end
+      return
+    end
+
+    -- 首领巡回开刷前：将当前大世界地图自动切至最高已解锁世界等级
+    if run.phase == "boss_diff" then
+      step_boss_diff(g, ctx, opts)
       return
     end
 
@@ -533,6 +819,10 @@ function M.init(deps)
 
     -- 传送到下一个点位
     if run.phase == "travel" then
+      -- 刷首领前（含跨图切入另一大世界后）优先自动切至当前大世界最高已解锁世界等级
+      if maybe_start_boss_max_diff(g, ctx, opts) then
+        return
+      end
       -- 工作奇波：发起传送前实时复查目标站点全部 map_ids 的服务器状态，
       -- 仅当该站所有成员点位均明确返回 state==0（已在邻近站点顺手清空）时才跳过，避免白跑传送或漏掉同站其他未清点位。
       if run.mode == "work" then
