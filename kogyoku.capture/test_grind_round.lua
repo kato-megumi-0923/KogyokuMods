@@ -179,4 +179,37 @@ do
     assert(sc.kills[1] == 123 and r.empty == 0 and #sc.transfers == 1, "复扫有收获应取消空图确认")
 end
 
+-- 双图倒计时期间弹出游戏界面/暂停恢复，或撞上分帧重扫，都必须保持倒计时文案，不得被覆写成单图「已等 X秒」。
+do
+    local s, sc, tick, r = start()
+    sc.live[100][11] = 2
+    tick(2)
+    assert(r.first == 1000 and s.killed == 1)
+    sc.now = 1100
+    tick(35)
+    assert(r.until_at == 1600 and s.waiting_respawn, "应进入双图刷新倒计时")
+    assert(s.message:find("双图暂无目标", 1, true) and s.message:find("08:20", 1, true), s.message)
+
+    -- 模拟弹窗/打开界面触发 paused_by_ui，同时时间过去 60 秒且恢复瞬间正处于分帧扫描中。
+    local orig_scan_step = actions.scan_step
+    local ctx = {world_ready = function() return true end, log = noop, now = function() return sc.now end}
+    engine.tick(s, ctx, sc, 1, false, "等待世界界面")
+    assert(s.paused_by_ui == true)
+
+    sc.now = 1160
+    sc.kibo_scan = {}
+    actions.scan_step = function() return nil end
+    engine.tick(s, ctx, sc, 1, true)
+    assert(s.message:find("双图暂无目标", 1, true) and s.message:find("07:20", 1, true),
+        "界面恢复且扫描未完时必须保持双图倒计时，实际=" .. tostring(s.message))
+    assert(not s.message:find("已等", 1, true), "不得被覆写为单图正计时: " .. tostring(s.message))
+
+    -- 分帧扫描持续期间倒计时仍应随时间推进。
+    sc.now = 1165
+    engine.tick(s, ctx, sc, 1, true)
+    assert(s.message:find("07:15", 1, true), "分帧扫描期间倒计时应继续刷新，实际=" .. tostring(s.message))
+    actions.scan_step = orig_scan_step
+    sc.kibo_scan = nil
+end
+
 print("双图刷怪轮次测试通过")

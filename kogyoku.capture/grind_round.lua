@@ -158,6 +158,16 @@ local function countdown(state, progress)
     if state.last_status_text ~= text then progress(state, text) end
 end
 
+-- 双图刷新倒计时生效时直接刷新倒计时文案，避免从界面/弹窗暂停恢复或分帧重扫时被单图正计时覆写。
+function M.show_countdown(state, progress)
+    local r = state and state.grind_round
+    if not r or not r.enabled or not r.until_at or state.element_options then
+        return false
+    end
+    countdown(state, progress)
+    return true
+end
+
 -- 等待期间只对本图的新扫描结果开放选点，不使用远端缓存触发跨图。
 function M.before_pick(state, ctx, scene, actions, progress)
     local r = state.grind_round

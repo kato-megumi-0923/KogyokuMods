@@ -2623,6 +2623,9 @@ local function acquire_target(state, scene, dt, ctx)
     end
     if (scene.kibo_scan_generation or 0) <= (state.await_scan or 0) then
         if not scene.kibo_scan then actions.begin_scan(scene) end
+        if state.waiting_respawn and not state.current then
+            rounds.show_countdown(state, format_progress)
+        end
         return false
     end
     if rounds.before_pick(state, ctx, scene, actions, format_progress) then return false end
@@ -2858,10 +2861,12 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     if state.paused_by_ui then
         state.paused_by_ui = false
         if state.waiting_respawn and not state.current then
-            local waited = math.max(0, math.floor((state.clock or 0) - (state.waiting_since or state.clock or 0)))
-            local base_wait = state.waiting_base_text or resolve_wait_base_text(state, nil)
-            state.waiting_text_sec = waited
-            format_progress(state, format_wait_text(base_wait, waited))
+            if not rounds.show_countdown(state, format_progress) then
+                local waited = math.max(0, math.floor((state.clock or 0) - (state.waiting_since or state.clock or 0)))
+                local base_wait = state.waiting_base_text or resolve_wait_base_text(state, nil)
+                state.waiting_text_sec = waited
+                format_progress(state, format_wait_text(base_wait, waited))
+            end
         end
     end
 
@@ -2904,7 +2909,12 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     end
     if scene.kibo_scan then
         local finished = actions.scan_step(scene, scan_options)
-        if not finished then return end
+        if not finished then
+            if state.waiting_respawn and not state.current then
+                rounds.show_countdown(state, format_progress)
+            end
+            return
+        end
         if state.hybrid_fallback and not state.hybrid_check_at then
             state.hybrid_check_at = state.clock + rescan_interval
         end
