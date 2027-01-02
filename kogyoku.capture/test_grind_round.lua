@@ -73,12 +73,13 @@ do
     assert(r.maps[101].points[11].due == 1840 and r.maps[100].points[11].due == 1600)
     sc.now = 1420
     tick(30)
-    assert(#sc.transfers == 3 and r.empty == 2 and r.until_at == 1600, "最后一次收获之后只应跨图两次")
+    -- 地图 101 清完确认空 -> 切 100 确认也空 -> 双图均已确认，无需再切回 101！
+    assert(#sc.transfers == 2 and r.empty == 1 and r.until_at == 1600, "双图确认空无需多传回当前世界")
     assert(s.message:find("03:00", 1, true), s.message)
-    sc.live[101] = {[11] = -3, [45] = -5}
+    sc.live[100] = {[11] = -3, [45] = -5}
     sc.now = 1599
     tick(3)
-    assert(#sc.transfers == 3 and s.killed == 3 and not s.current, "未同步静态目标不能打断等待")
+    assert(#sc.transfers == 2 and s.killed == 3 and not s.current, "未同步静态目标不能打断等待")
     sc.live[100] = {[11] = 8, [12] = 1, [13] = 3}
     sc.now = 1600
     tick(3)
@@ -95,32 +96,32 @@ do
     s.groups_done = 11
     s.hard_cooldowns[55], s.cooldowns[56] = 180, 90
     tick(40)
-    assert(r.empty == 2 and #sc.transfers == 2 and not r.first and r.until_at == 1600)
-    assert(s.hard_cooldowns[55] == 180 and s.cooldowns[56] == 90 and not r.maps[101].hard[55])
+    assert(r.empty == 1 and #sc.transfers == 1 and not r.first and r.until_at == 1600)
+    assert(sc.map_id == 101 and r.maps[100].hard[55] == 180 and r.maps[100].soft[56] == 90 and not s.hard_cooldowns[55])
     sc.now = 1600
     tick(40)
-    assert(#sc.transfers == 4 and r.number == 2 and r.until_at == 2200, "兜底到期只能再确认两次")
+    assert(#sc.transfers == 2 and r.number == 2 and r.until_at == 2200, "兜底到期只需再跨图确认一次另一张图")
 end
 
 -- 本图有确认的活怪时可提前恢复；抓捕重置连续空图，不写入击杀点或延长首杀时间。
 do
     local s, sc, tick, r = start()
     tick(30)
-    sc.now, sc.live[100][22] = 1010, 3
+    sc.now, sc.live[sc.map_id][22] = 1010, 3
     tick(2)
     assert(s.killed == 1 and r.number == 2 and r.first == 1010 and not r.until_at and r.empty == 0)
     r.empty, r.now = 1, 1200
     rounds.credit(s, 56, false)
     rounds.kill(s, 22)
-    assert(r.empty == 0 and r.first == 1010 and r.count == 1 and r.maps[100].points[22].due == 1610)
+    assert(r.empty == 0 and r.first == 1010 and r.count == 1 and r.maps[sc.map_id].points[22].due == 1610)
 end
 
 do
     local s, sc, tick, r = start(true)
     tick(10)
-    assert(not s.round_complete, "一次确认后不能提前结束每日任务")
+    assert(not s.round_complete, "本图确认空后仍需去另一张图确认，不能在首图提前结束每日任务")
     tick(25)
-    assert(s.round_complete and #sc.transfers == 2 and not r.until_at, "清完一轮即停不应等待下一轮")
+    assert(s.round_complete and #sc.transfers == 1 and not r.until_at, "双图各确认空一次后即结束，不再多切回首图")
 end
 
 do
@@ -130,10 +131,10 @@ do
     assert(#sc.transfers == 1 and r.empty == 0 and not r.until_at, "传送失败不得记作空图，也不能每帧重试")
     sc.fail = false
     tick(45)
-    assert(#sc.transfers == 3 and r.until_at, "传送恢复后完成两次有效确认")
+    assert(#sc.transfers == 2 and r.until_at, "传送恢复后确认另一张图为空即进入等待")
     s.options.dual_map = false
     tick(30)
-    assert(not s.grind_round.until_at and #sc.transfers == 3, "关闭双图应恢复单图策略")
+    assert(not s.grind_round.until_at and #sc.transfers == 2, "关闭双图应恢复单图策略")
 end
 
 do

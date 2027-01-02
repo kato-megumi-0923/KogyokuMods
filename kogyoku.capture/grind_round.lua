@@ -16,7 +16,7 @@ end
 
 function M.reset(state)
     state.round_complete = false
-    state.grind_round = {number = 1, maps = {}, visited = {}, checked = {}, empty = 0, count = 0, now = 0}
+    state.grind_round = {number = 1, maps = {}, visited = {}, empty_confirmed = {}, checked = {}, empty = 0, count = 0, now = 0}
     local data = map_data(state.grind_round, state.map_id)
     data.soft, data.hard = state.cooldowns, state.hard_cooldowns
 end
@@ -37,7 +37,7 @@ end
 local function next_round(r)
     r.number = r.number + 1
     r.first, r.until_at, r.poll_at, r.check_at, r.check_gen = nil, nil, nil, nil, nil
-    r.empty, r.visited, r.checked, r.poll_gen, r.has_known_due = 0, {}, {}, nil, nil
+    r.empty, r.visited, r.empty_confirmed, r.checked, r.poll_gen, r.has_known_due = 0, {}, {}, {}, nil, nil
 end
 
 -- 只有真实结算才能取消空图确认。元素兜底的击杀不改变指定系列的路线和计时。
@@ -45,7 +45,7 @@ function M.credit(state, id, killed)
     local r = state.grind_round
     if not r or not r.enabled or state.hybrid_fallback then return end
     if r.until_at then next_round(r) end
-    r.empty, r.check_at, r.check_gen = 0, nil, nil
+    r.empty, r.empty_confirmed, r.check_at, r.check_gen = 0, {}, nil, nil
     if not killed then return end
     r.first = r.first or r.now
     if not id then return end
@@ -126,9 +126,8 @@ local function rescan(state, scene, actions)
 end
 
 local function queue_switch(state, target, progress, returning)
-    local r = state.grind_round
     local label = returning and "返回路线起点" or "双图刷新确认"
-    local text = ("%s（%d/2）· 前往%s"):format(label, r.empty + 1, names[target])
+    local text = ("%s · 前往%s"):format(label, names[target])
     state.dual_switch = {from = state.map_id, target = target, target_name = names[target],
         started_at = state.clock, text = text}
     progress(state, text)
@@ -239,8 +238,8 @@ local function finish(state, ctx, scene, actions, session, progress, known_due, 
     return true
 end
 
--- 一次确认 = 成功到达另一张图，处理候选，空图再等 5 秒完成一次新扫描。
--- 传送失败、跳过空点、扫描分组计数回绕均不影响确认次数。
+-- 一次空图确认 = 当前地图无目标且等待 5 秒完成一次新扫描；双图均已确认空（无需再切回刚确认过的当前地图）即结束本轮。
+-- 传送失败、跳过空点、扫描分组计数回绕均不影响确认状态。
 function M.exhausted(state, ctx, scene, actions, session, progress)
     local r = state.grind_round
     if not r.enabled or state.hybrid_fallback then return false end
@@ -250,13 +249,23 @@ function M.exhausted(state, ctx, scene, actions, session, progress)
         countdown(state, progress)
         return true
     end
+    r.empty_confirmed = r.empty_confirmed or {}
     local target = scene.map_id == 100 and 101 or 100
-    -- 本图目标均在冷却且另一张图目标也全部记录在冷却中时，直接进入首批刷新倒计时，避免重启后无意义来回切图。
     local cur_due = scene and scene.kibo_cooled_due
-    if r.empty == 0 and cur_due and cur_due > r.now and can_visit(state, target)
-        and actions and actions.inspect_other_map_respawn then
+    local function other_all_cooled()
+        if not can_visit(state, target) or not actions or not actions.inspect_other_map_respawn then
+            return nil
+        end
         local ok_o, other = pcall(actions.inspect_other_map_respawn, scene, target, state.options)
         if ok_o and other and other.all_cooled and other.min_due and other.min_due > r.now then
+            return other
+        end
+        return nil
+    end
+    -- 重启快速通道：本轮尚无击杀且本图与另一张图目标全部记录在冷却中时，免等待、免切图直接进入首批刷新倒计时。
+    if r.count == 0 and r.empty == 0 and cur_due and cur_due > r.now then
+        local other = other_all_cooled()
+        if other then
             local min_due, min_map = cur_due, scene.map_id
             if other.min_due < min_due then
                 min_due, min_map = other.min_due, target
@@ -279,8 +288,23 @@ function M.exhausted(state, ctx, scene, actions, session, progress)
     end
     if (scene.kibo_scan_generation or 0) <= r.check_gen then return true end
     r.visited[scene.map_id] = true
-    if r.empty >= 2 or (not state.options.once and r.first and r.now >= r.first + REFRESH and r.visited[target]) then
+    r.empty_confirmed[scene.map_id] = true
+    -- 1. 另一张图在本次无击杀窗口内已确认空，现在本图也确认空 -> 无需再切回另一张图，直接结束本轮。
+    if r.empty_confirmed[target]
+        or (not state.options.once and r.first and r.now >= r.first + REFRESH and r.visited[target]) then
         return finish(state, ctx, scene, actions, session, progress)
+    end
+    -- 2. 本轮刚清完另一张图，且冷却表确认另一张图全部目标仍处于冷却中 -> 省去切回另一张图复查，直接进倒计时。
+    if r.visited[target] then
+        local other = other_all_cooled()
+        if other then
+            local latest_due = scene and scene.kibo_cooled_due
+            local min_due, min_map = other.min_due, target
+            if latest_due and latest_due > r.now and latest_due < min_due then
+                min_due, min_map = latest_due, scene.map_id
+            end
+            return finish(state, ctx, scene, actions, session, progress, min_due, min_map, true)
+        end
     end
     if not can_visit(state, target) then return false end
     queue_switch(state, target, progress, false)
@@ -312,7 +336,7 @@ local function arrive(state, ctx, scene, actions, progress, ds)
             state.diff_unsupported = true
         end
     end
-    log(ctx, ("双图轮替已到达%s（地图 %d）· 确认 %d/2"):format(ds.target_name, ds.target, r.empty))
+    log(ctx, ("双图轮替已到达%s（地图 %d）"):format(ds.target_name, ds.target))
     progress(state, "已切换至" .. ds.target_name .. "，正在扫描奇波")
     rescan(state, scene, actions)
 end

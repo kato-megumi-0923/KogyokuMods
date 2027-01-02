@@ -349,18 +349,18 @@ do
     remote_ready = true
     ak.tick(state, ctx, scene, 0.1, true)
     assert(not transferred_to, "不能根据远端缓存跳过本图复扫")
-    for _, target in ipairs({101, 100}) do
-        ak.tick(state, ctx, scene, 5, true)
-        assert(not transferred_to and scene.kibo_scan, "应先重新扫描")
-        ak.tick(state, ctx, scene, 0.1, true)
-        assert(transferred_to == target, "应按顺序跨图确认")
-        scene.map_id, transferred_to = target, nil
-        ak.tick(state, ctx, scene, 0.1, true)
-        ak.tick(state, ctx, scene, 0.1, true)
-    end
+    -- 本图 100 复扫确认空 -> 切往 101 -> 101 复扫确认空 -> 双图均已确认空，直接进入等待，不再多切回 100
     ak.tick(state, ctx, scene, 5, true)
+    assert(not transferred_to and scene.kibo_scan, "应先重新扫描本图")
     ak.tick(state, ctx, scene, 0.1, true)
-    assert(state.waiting_respawn and state.grind_round.until_at, "连续两次空图应等待")
+    assert(transferred_to == 101, "应切往另一张图确认")
+    scene.map_id, transferred_to = 101, nil
+    ak.tick(state, ctx, scene, 0.1, true)
+    ak.tick(state, ctx, scene, 0.1, true)
+    ak.tick(state, ctx, scene, 5, true)
+    assert(not transferred_to and scene.kibo_scan, "到达另一张图应先复扫确认")
+    ak.tick(state, ctx, scene, 0.1, true)
+    assert(not transferred_to and state.waiting_respawn and state.grind_round.until_at, "双图各确认空一次后应直接等待，不再多切回首图")
     for _ = 1, 100 do ak.tick(state, ctx, scene, 1, true) end
     assert(not transferred_to and not state.dual_switch, "等待期间远端缓存不得触发跨图")
 end

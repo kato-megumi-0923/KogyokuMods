@@ -277,6 +277,67 @@ do
     sc2.now = 40045
     engine.tick(st2, ctx2, sc2, 1, true)
     assert(st2.message:find("剩余 03:20", 1, true), "单图倒计时应随时间精确递减: " .. tostring(st2.message))
+
+    -- 3c. 双图清完一轮：先在 101 清完 -> 切 100 清完 -> 101 全部仍在冷却表内 -> 整轮只切 1 次图直接进倒计时（不传回 101 复查）
+    mock_actions.scan_step = function(s_cur)
+        s_cur.kibo_scan = nil
+        s_cur.kibo_scan_generation = (s_cur.kibo_scan_generation or 0) + 1
+        local out = {}
+        for id, dist in pairs(s_cur.live[s_cur.map_id] or {}) do
+            out[id] = { id = id, x = dist, y = 0, z = 0, kind = "kibo", has_kill = true }
+        end
+        s_cur.kibo_targets = out
+        s_cur.kibo_cooled_due = s_cur.cooled_by_map and s_cur.cooled_by_map[s_cur.map_id]
+        return out
+    end
+    mock_actions.inspect_group = function(s_cur, id)
+        local x = s_cur.live[s_cur.map_id] and s_cur.live[s_cur.map_id][id]
+        if not x then return "completed", {} end
+        return "ready", { server_confirmed = true, catch_members = {}, unloaded_members = {}, kill_members = {
+            { entity_id = id * 10, wmid = id, slot = 0, is_kibo = true, special_type = 0, x = x, y = 0, z = 0 },
+        } }
+    end
+    mock_actions.combat_batch = function(_, _, list, fn) for _, m in ipairs(list) do fn(m, 1) end end
+    mock_actions.burst_kill = function(s_cur, m)
+        s_cur.live[s_cur.map_id][m.wmid] = nil
+        return "killed"
+    end
+    mock_actions.death_confirmed = function() return true end
+
+    local sc3 = {
+        map_id = 101, kibo_scan_generation = 0, now = 50000,
+        live = { [101] = { [11] = 2 }, [100] = { [21] = 2 } },
+        cooled_by_map = { [101] = 50605, [100] = 50640 },
+        mock_other_respawn = { total = 1, cooled = 1, all_cooled = true, min_due = 50605 },
+        transfers = {},
+    }
+    mock_actions.inspect_other_map_respawn = function(s_cur, target_map_id)
+        if target_map_id == 101 then
+            return s_cur.mock_other_respawn
+        end
+        return { total = 1, cooled = 0, all_cooled = false, min_due = nil }
+    end
+    local ctx3 = { world_ready = function() return true end, log = noop, now = function() return sc3.now end }
+    local st3 = {}
+    engine.start(st3, {
+        dual_map = true,
+        pet_ids = { [500043] = true },
+        transfer_world = function(to)
+            sc3.transfers[#sc3.transfers + 1] = to
+            sc3.next_map = to
+            return "ok"
+        end,
+    }, sc3)
+    for _ = 1, 25 do
+        if sc3.next_map then sc3.map_id, sc3.next_map = sc3.next_map, nil end
+        sc3.now = sc3.now + 2
+        engine.tick(st3, ctx3, sc3, 1, true)
+    end
+    assert(st3.killed == 2, "两张图各 1 只奇波都应击杀，实际=" .. tostring(st3.killed))
+    assert(#sc3.transfers == 1 and sc3.transfers[1] == 100,
+        "清完 101 切 100 清完后，101 仍在冷却中应直接进倒计时，整轮仅切 1 次图，实际=" .. tostring(#sc3.transfers))
+    assert(st3.grind_round.until_at == 50605 and st3.grind_round.origin == 101,
+        "应以最早刷新地图 101 的 50605 进入倒计时")
 end
 
 print("ALL test_grind_respawn PASSED")
