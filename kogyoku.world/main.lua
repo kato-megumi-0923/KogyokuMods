@@ -201,6 +201,7 @@ end
 
 local function count_message(counts)
     local message = (" · 宝箱 %d · 奇波蛋 %d"):format(counts.chest, counts.egg)
+    if enabled.mimic then message = message .. (" · 宝箱怪 %d"):format(counts.mimic or 0) end
     if enabled.egg_nest then message = message .. (" · 产蛋点 %d"):format(counts.egg_nest) end
     if enabled.special_kibo then message = message .. (" · 特殊奇波 %d"):format(counts.special_kibo) end
     if enabled.wumi then message = message .. (" · 乌咪 %d"):format(counts.wumi) end
@@ -428,7 +429,7 @@ local function update_view(ctx, dt)
             -- 精选常用探索标记
             marker_egg_filter = egg_filter and egg_filter.from_marker_settings(ctx) or nil
             enabled.chest = ctx.setting("show_chest", true)
-            enabled.mimic = false
+            enabled.mimic = ctx.setting("show_mimic", true)
             enabled.egg = ctx.setting("show_egg", true) and (not marker_egg_filter or marker_egg_filter.enabled)
             enabled.star = ctx.setting("show_star", false)
             enabled.special_kibo = ctx.setting("show_special_kibo", true)
@@ -452,7 +453,7 @@ local function update_view(ctx, dt)
             pcall(world.prune_special_kibo, scene)
         end
         if (scene.mode == "world" or scene.mode == "map" and show_map)
-            and (enabled.chest or enabled.egg or enabled.star or enabled.wumi) then
+            and (enabled.chest or enabled.mimic or enabled.egg or enabled.star or enabled.wumi) then
             pcall(world.prune_pickups, scene, enabled)
         end
         if (scene.mode == "world" or scene.mode == "map" and show_map)

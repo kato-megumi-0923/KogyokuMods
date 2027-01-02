@@ -410,4 +410,124 @@ do
     assert(battle.strategy(ctx, state) == "escape", "运行中切回 escape 应即时生效")
 end
 
-print("PASS test_battle_handling (7/7 scenarios passed)")
+-- 场景 8：安全脱战(escape)策略下，开箱顺手清理宝箱怪 -> 交互后等变身、仅对宝箱怪强制极速击杀并结算完成，再继续开紫箱
+do
+    reset_env()
+    local strategy = {val = "escape"}
+    local ctx = make_ctx(strategy)
+    local mimic_spawned = false
+    local mimic_killed = false
+    local scene = {
+        map_id = 101,
+        mode = "world",
+        in_battle = false,
+        scan_generation = 2,
+        g = {get = function(obj, k) return obj[k] end},
+        units = {
+            [20] = {kind = "mimic", chest_type = "mimic", x = 10, y = 0, z = 0},
+            [21] = {kind = "chest", chest_type = "purple", x = 40, y = 0, z = 0},
+        },
+    }
+    local state = {}
+    auto_collect.start(state, {
+        options = {chest = true, mimic = true},
+        chest_type = "purple",
+        name = "每日紫宝箱与宝箱怪",
+        completed = "完成",
+    }, scene)
+    scene.scan_generation = 3
+
+    local mimic_enemy = {entity_id = 50022, name = "宝箱怪", special_type = 0, x = 10, y = 0, z = 0}
+    enemies_fn = function()
+        if scene.in_battle and not mimic_killed then
+            return {mimic_enemy}, {}, {mimic_enemy}
+        end
+        return {}, {}, {}
+    end
+    burst_fn = function()
+        mimic_killed = true
+        scene.in_battle = false
+        return "killed"
+    end
+
+    local spawn_delay = 0
+    for _ = 1, 150 do
+        if not state.running then break end
+        -- 模拟点击宝箱怪后 0.6s 才变身进战（即使 completed[20] 已立刻置 true 也不得提前飞走）
+        if state.current and state.current.phase == "mimic_spawn" and not mimic_spawned then
+            spawn_delay = spawn_delay + 0.2
+            if spawn_delay >= 0.6 then
+                mimic_spawned = true
+                scene.in_battle = true
+            end
+        end
+        auto_collect.tick(state, ctx, scene, 0.2, not scene.in_battle, scene.in_battle and "战斗中" or "")
+        if state.await_scan and state.await_scan >= scene.scan_generation then
+            scene.scan_generation = scene.scan_generation + 1
+        end
+    end
+    assert(mimic_spawned == true, "应等待宝箱怪变身进入战斗")
+    assert(burst_calls == 1, "安全脱战策略下对主动触发的宝箱怪应强制走极速击杀，实际 burst_calls=" .. tostring(burst_calls))
+    assert(mimic_killed == true, "宝箱怪应被击杀")
+    assert(#escape_battle_calls == 0, "正常击杀宝箱怪后不应触发逃跑")
+    assert(completed[21] == true, "清理完宝箱怪后应继续开启其余紫宝箱 21")
+    assert(state.done == 2 and state.failed == 0, ("应完成 2 个且 0 失败，实际 done=%d failed=%d"):format(state.done, state.failed))
+    assert(not state.running and state.completed, "开箱+宝箱怪任务应顺利完成: " .. tostring(state.message))
+end
+
+-- 场景 9：宝箱怪刷出特殊色奇波 -> 绝不调用 burst_kill，安全脱战跳过并继续开其余紫箱
+do
+    reset_env()
+    local strategy = {val = "escape"}
+    local ctx = make_ctx(strategy)
+    local mimic_spawned = false
+    local scene = {
+        map_id = 101,
+        mode = "world",
+        in_battle = false,
+        scan_generation = 2,
+        g = {get = function(obj, k) return obj[k] end},
+        units = {
+            [30] = {kind = "mimic", chest_type = "mimic", x = 10, y = 0, z = 0},
+            [31] = {kind = "chest", chest_type = "purple", x = 200, y = 0, z = 0},
+        },
+    }
+    local state = {}
+    auto_collect.start(state, {
+        options = {chest = true, mimic = true},
+        chest_type = "purple",
+        name = "每日紫宝箱与宝箱怪",
+        completed = "完成",
+    }, scene)
+    scene.scan_generation = 3
+
+    local sp_mimic = {entity_id = 50023, name = "星彩宝箱怪", special_type = 4, x = 10, y = 0, z = 0}
+    enemies_fn = function()
+        if scene.in_battle then return {sp_mimic}, {sp_mimic}, {} end
+        return {}, {}, {}
+    end
+    on_move_hook = function(kind)
+        if kind == "escape_battle" then
+            scene.in_battle = false
+        end
+    end
+
+    for _ = 1, 150 do
+        if not state.running then break end
+        if state.current and state.current.phase == "mimic_spawn" and not mimic_spawned then
+            mimic_spawned = true
+            scene.in_battle = true
+        end
+        auto_collect.tick(state, ctx, scene, 0.2, not scene.in_battle, scene.in_battle and "战斗中" or "")
+        if state.await_scan and state.await_scan >= scene.scan_generation then
+            scene.scan_generation = scene.scan_generation + 1
+        end
+    end
+    assert(burst_calls == 0, "特殊色宝箱怪严禁调用 burst_kill")
+    assert(#escape_battle_calls == 1, "特殊色宝箱怪应触发安全脱战避开")
+    assert(state.attempted[30] == true, "特殊色宝箱怪点位应永久跳过")
+    assert(completed[31] == true, "跳过特殊色宝箱怪后应继续开启紫箱 31")
+    assert(state.done == 1 and state.failed == 0, ("应完成紫箱 1 个，实际 done=%d failed=%d"):format(state.done, state.failed))
+end
+
+print("PASS test_battle_handling (9/9 scenarios passed)")

@@ -120,6 +120,15 @@
       "when": { "ui_section": ["daily"] }
     },
     {
+      "key": "collect_mimics",
+      "type": "checkbox",
+      "group": "收蛋与开箱设置",
+      "label": "开箱时顺手清理宝箱怪",
+      "description": "开启后，一键开箱会一并触发并极速击杀每日紫宝箱池刷出的宝箱怪（掉同档紫箱奖励，遇到异色/闪光/星彩宝箱怪自动保护不误杀）。建议先开箱再一键刷怪，避免吃满每日击杀掉落上限。",
+      "default": true,
+      "when": { "ui_section": ["daily"] }
+    },
+    {
       "key": "egg_rarities",
       "type": "multi_select",
       "group": "收蛋与开箱设置",
@@ -343,6 +352,15 @@
       "group": "精选探索标记",
       "label": "显示未开启宝箱",
       "description": "在大世界与大地图按品质配色标记未开启宝箱（含随机紫箱）。",
+      "default": true,
+      "when": { "ui_section": ["markers"] }
+    },
+    {
+      "key": "show_mimic",
+      "type": "checkbox",
+      "group": "精选探索标记",
+      "label": "显示宝箱怪",
+      "description": "在大世界与大地图用粉红色宝箱图标标记每日宝箱怪。",
       "default": true,
       "when": { "ui_section": ["markers"] }
     },

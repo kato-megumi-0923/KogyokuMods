@@ -895,7 +895,7 @@ local function object_state(g, service, id, kind)
     local state = g.invoke(service, "GetObjectCompleteState", int_arg, id)
     -- The collection worker can already have a positive confirmation while the
     -- display cache still says uncollected. Recheck only actual pickup candidates.
-    if state == object_uncollected and (kind == "chest" or kind == "egg" or kind == "star" or kind == "wumi") then
+    if state == object_uncollected and (kind == "chest" or kind == "mimic" or kind == "egg" or kind == "star" or kind == "wumi") then
         local ok, done = pcall(g.invoke, service, "IsObjectComplete", int_arg, id)
         if ok and done == true then return object_collected end
     end
@@ -2624,7 +2624,7 @@ local function finish_scan(s, scan)
         for id, target in pairs(scan.matches) do
             if scan.removed and scan.removed[id] == target.kind then
                 scan.matches[id] = nil
-            elseif (target.kind == "chest" or target.kind == "egg" or target.kind == "star" or target.kind == "wumi")
+            elseif (target.kind == "chest" or target.kind == "mimic" or target.kind == "egg" or target.kind == "star" or target.kind == "wumi")
                 and not target.event_id then
                 ids[#ids + 1] = id
             end

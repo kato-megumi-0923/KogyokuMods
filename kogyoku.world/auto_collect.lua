@@ -8,8 +8,9 @@ local targets = require("targets")
 local world = require("world")
 local M = {}
 local arrival_retry_enabled = true
-local labels = {chest = "宝箱", egg = "奇波蛋", egg_nest = "奇波产蛋点", gather = "野外采集物", wumi = "乌咪", star = "星瞳"}
+local labels = {chest = "宝箱", mimic = "宝箱怪", egg = "奇波蛋", egg_nest = "奇波产蛋点", gather = "野外采集物", wumi = "乌咪", star = "星瞳"}
 local target_timeout, explore_timeout, nest_start_wait, nest_wait, arrival_range = 45, 20, 10, 100, 3
+local mimic_spawn_timeout = 5.0
 local transfer_arrival_range = 6
 local nest_trigger_delay = 2
 local nest_recovery_loading_wait, nest_recovery_plan_wait = 3, 3
@@ -908,7 +909,7 @@ local function next_target(state, scene, swimming, exclude_id)
     local snapshot
     for id, target in pairs(units) do
         if id ~= exclude_id and state.mode.options[target.kind] and not state.attempted[id]
-            and (not state.mode.chest_type or target.chest_type == state.mode.chest_type)
+            and (not state.mode.chest_type or target.kind ~= "chest" or target.chest_type == state.mode.chest_type)
             and (not state.mode.egg_filter or egg_filter.matches(state.mode.egg_filter, target, id))
             and not in_special_avoid_zone(state, target)
             and (target.kind ~= "gather" or gather_allowed(state, target)) then
@@ -1227,6 +1228,7 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     local in_collect_battle = scene and scene.in_battle
         and world_ready and (scene.mode == nil or scene.mode == "world")
     if in_collect_battle then
+        if state.mimic_combat then state.mimic_combat.entered_battle = true end
         if state.perf and type(dt) == "number" and dt > 0 then
             state.perf.battle_sec = state.perf.battle_sec + dt
         end
@@ -1258,6 +1260,34 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     end
     if state.battle_clear then
         state.battle_clear = nil
+    end
+    if state.mimic_combat and not state.battle_escape then
+        local mc = state.mimic_combat
+        if mc.killed then
+            state.mimic_combat = nil
+            state.attempted[mc.id] = true
+            if scene and world.note_pickup then pcall(world.note_pickup, scene, mc.id, "mimic") end
+            state.done = state.done + 1
+            if ctx and ctx.log then
+                ctx.log(("自动收集 · 已清理宝箱怪 · 点位 %s"):format(tostring(mc.id)))
+            end
+            if state.current and state.current.id == mc.id then
+                state.current.phase, state.current.elapsed = "settle", 0
+            else
+                state.await_scan = scene and (scene.scan_generation or 0) or 0
+            end
+            progress(state, "已清理宝箱怪，准备继续")
+        elseif mc.entered_battle then
+            state.mimic_combat = nil
+            state.attempted[mc.id] = true
+            state.failed = state.failed + 1
+            if state.current and state.current.id == mc.id then state.current = nil end
+            state.await_scan = scene and (scene.scan_generation or 0) or 0
+            if ctx and ctx.log then
+                ctx.log(("自动收集 · 宝箱怪战斗结束但未确认击杀，跳过点位 %s"):format(tostring(mc.id)))
+            end
+            progress(state, "宝箱怪战斗结束，继续下一个")
+        end
     end
     if state.battle_escape then
         if not scene or not world_ready or (scene.mode ~= nil and scene.mode ~= "world") then
@@ -1812,8 +1842,8 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     local refreshed = scene.units[current.id]
     local event_egg = live_egg or (refreshed and refreshed.kind == "egg" and refreshed.event_id
         and refreshed.event_id == current.target.event_id)
-    if refreshed and state.mode.chest_type
-        and (refreshed.kind ~= "chest" or refreshed.chest_type ~= state.mode.chest_type) then
+    if refreshed and state.mode.chest_type and refreshed.kind == "chest"
+        and refreshed.chest_type ~= state.mode.chest_type then
         state.current, state.await_scan = nil, scene.scan_generation or 0
         return
     end
@@ -1832,7 +1862,8 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
     if current.phase == "settle" then
         local egg_pending = state.mode.options.egg and current.elapsed < 8
             and actions.has_pending_egg_reward and actions.has_pending_egg_reward(scene)
-        if not egg_pending and (gather or current.elapsed >= 1.5) and (can_act(state, scene) or in_water(scene) or stuck_air) then
+        local settle_wait = target.kind == "mimic" and 0.5 or 1.5
+        if not egg_pending and (gather or current.elapsed >= settle_wait) and (can_act(state, scene) or in_water(scene) or stuck_air) then
             state.current = nil
             if gather then
                 schedule_step_pause(state)
@@ -1847,6 +1878,24 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
                 start_nudge(state, scene)
             end
         end
+        return
+    end
+    if current.phase == "mimic_spawn" then
+        current.mimic_spawn_elapsed = (current.mimic_spawn_elapsed or 0) + elapsed
+        state.tick_in = 0.1
+        if current.mimic_spawn_elapsed >= mimic_spawn_timeout then
+            state.mimic_combat = nil
+            state.attempted[current.id] = true
+            state.failed = state.failed + 1
+            state.current = nil
+            state.await_scan = scene.scan_generation or 0
+            if ctx and ctx.log then
+                ctx.log(("自动收集超时 · 宝箱怪触发后未进战 · 点位 %s"):format(tostring(current.id)))
+            end
+            progress(state, "宝箱怪未进入战斗，继续下一个")
+            return
+        end
+        progress(state, "已触发宝箱怪，等待变身进战")
         return
     end
     if current.reward_received or ((not target.event_id or current.sent) and actions.complete(scene, current.id, target))
@@ -2343,6 +2392,15 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
         return
     end
     if result == "sent_quick" then result = "sent" end
+    if result == "sent" and target.kind == "mimic" then
+        current.sent = true
+        current.phase = "mimic_spawn"
+        current.mimic_spawn_elapsed = 0
+        state.mimic_combat = {id = current.id, target = target, killed = false, entered_battle = false}
+        state.tick_in = 0.1
+        progress(state, "已触发宝箱怪，等待变身进战")
+        return
+    end
     if gather then
         if result == "sent" then
             state.continuing_gather, current.sent = nil, true

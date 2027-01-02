@@ -39,12 +39,15 @@ local function read_mode(ctx, action)
     elseif action == "chest_start" or action == "purple_chest_start" then
         local scope = ctx.setting("chest_scope", "purple")
         local only_purple = scope ~= "all"
+        local want_mimic = ctx.setting("collect_mimics", true) == true
         return {
-            options = {chest = true},
+            options = {chest = true, mimic = want_mimic},
             chest_type = only_purple and "purple" or nil,
-            name = only_purple and "每日紫宝箱" or "全部未开宝箱",
-            completed = only_purple and "当前地图已识别的紫宝箱已全部开启"
-                or "当前地图已识别的宝箱已全部开启",
+            name = only_purple and (want_mimic and "每日紫宝箱与宝箱怪" or "每日紫宝箱")
+                or (want_mimic and "全部未开宝箱与宝箱怪" or "全部未开宝箱"),
+            completed = only_purple
+                and (want_mimic and "当前地图已识别的紫宝箱与宝箱怪已全部清理" or "当前地图已识别的紫宝箱已全部开启")
+                or (want_mimic and "当前地图已识别的宝箱与宝箱怪已全部清理" or "当前地图已识别的宝箱已全部开启"),
         }
     elseif action == "explore_start" then
         local want_wumi = ctx.setting("explore_wumi", true) == true

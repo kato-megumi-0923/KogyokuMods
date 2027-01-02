@@ -24,6 +24,10 @@ local CFG = {
     phase_lock_timeout = 3.5,
     single_enemy_timeout = 3.5,
     total_clear_timeout = 6.0,
+    mimic_no_damage_timeout = 3.0,
+    mimic_single_enemy_timeout = 6.0,
+    mimic_total_clear_timeout = 10.0,
+    mimic_no_enemy_escape_timeout = 4.0,
     phase_lock_retry_interval = 0.2,
     no_enemy_escape_timeout = 1.5,
     post_kill_escape_timeout = 2.0,
@@ -72,7 +76,12 @@ local function normalize_strategy(raw)
     return "escape"
 end
 
+local function mimic_combat_active(state)
+    return state ~= nil and type(state.mimic_combat) == "table"
+end
+
 function M.strategy(ctx, state)
+    if mimic_combat_active(state) then return "kill" end
     local opts = state and state.mode and state.mode.options
     if opts and opts.battle_strategy_locked ~= nil then
         return normalize_strategy(opts.battle_strategy_locked)
@@ -105,6 +114,7 @@ end
 function M.reset(state)
     M.release_escape(state)
     state.battle_clear = nil
+    state.mimic_combat = nil
     state.battle_unattackable = {}
     state.battle_rechecked = {}
     state.battle_clock = 0
@@ -306,6 +316,23 @@ local function defer_or_skip_current(state, is_special)
 end
 
 function M.start_escape(state, ctx, scene, deps, threats, reason_prefix, label, is_special)
+    if mimic_combat_active(state) then
+        local mc = state.mimic_combat
+        state.mimic_combat = nil
+        if mc.killed then
+            state.attempted[mc.id] = true
+            state.done = (state.done or 0) + 1
+            if world.note_pickup then pcall(world.note_pickup, scene, mc.id, "mimic") end
+            if state.current and state.current.id == mc.id then state.current = nil end
+            if ctx and ctx.log then
+                ctx.log(("自动收集 · 宝箱怪已清理（脱战兜底） · 点位 %s"):format(tostring(mc.id)))
+            end
+        elseif not is_special then
+            state.attempted[mc.id] = true
+            state.failed = (state.failed or 0) + 1
+            if state.current and state.current.id == mc.id then state.current = nil end
+        end
+    end
     local deferred_id, will_recheck = defer_or_skip_current(state, is_special == true)
     deps.release_terrain(state)
     deps.release_attack(state)
@@ -588,9 +615,15 @@ local function step_safe_escape_only(state, ctx, scene, deps)
 end
 
 function M.step_clear(state, ctx, scene, dt, deps)
+    local mimic_active = mimic_combat_active(state)
     if M.strategy(ctx, state) ~= "kill" then
         return step_safe_escape_only(state, ctx, scene, deps)
     end
+
+    local total_limit = mimic_active and CFG.mimic_total_clear_timeout or CFG.total_clear_timeout
+    local single_limit = mimic_active and CFG.mimic_single_enemy_timeout or CFG.single_enemy_timeout
+    local no_enemy_limit = mimic_active and CFG.mimic_no_enemy_escape_timeout or CFG.no_enemy_escape_timeout
+    local no_damage_limit = mimic_active and CFG.mimic_no_damage_timeout or CFG.no_damage_timeout
 
     local bc = state.battle_clear
     if not bc then
@@ -603,7 +636,7 @@ function M.step_clear(state, ctx, scene, dt, deps)
     local g = scene.g
 
     -- 整场进战清怪硬超时：绝不拖成几十秒死磕
-    if bc.elapsed >= CFG.total_clear_timeout then
+    if bc.elapsed >= total_limit then
         local engaged, specials = scan_enemies_safe(scene)
         if #specials > 0 then
             M.start_escape(state, ctx, scene, deps, specials, "特殊奇波", format_special_label(specials), true)
@@ -619,6 +652,7 @@ function M.step_clear(state, ctx, scene, dt, deps)
         local ok_hp, cur_hp = pcall(g.invoke, bc.target.ap, "get_TotalHp", none)
         if not ok_hp or type(cur_hp) ~= "number" or cur_hp <= 0 then
             bc.killed = bc.killed + 1
+            if mimic_active then state.mimic_combat.killed = true end
             reset_clear_target(bc)
         end
     end
@@ -666,12 +700,12 @@ function M.step_clear(state, ctx, scene, dt, deps)
                 deps.progress(state, ("已清理 %d 只拉仇恨怪物，等待脱战"):format(bc.killed))
             else
                 bc.no_enemy_since = bc.no_enemy_since or bc.elapsed
-                if bc.elapsed - bc.no_enemy_since >= CFG.no_enemy_escape_timeout then
+                if bc.elapsed - bc.no_enemy_since >= no_enemy_limit then
                     M.start_escape(state, ctx, scene, deps, nil, "未定位到仇恨怪", "", false)
                     M.step_escape(state, ctx, scene, 0, deps)
                     return true
                 end
-                deps.progress(state, "战斗中，正在定位仇恨怪物")
+                deps.progress(state, mimic_active and "宝箱怪变身中，正在定位目标" or "战斗中，正在定位仇恨怪物")
             end
             return true
         end
@@ -684,7 +718,7 @@ function M.step_clear(state, ctx, scene, dt, deps)
     end
 
     bc.target_since = bc.target_since or bc.elapsed
-    if bc.elapsed - bc.target_since >= CFG.single_enemy_timeout then
+    if bc.elapsed - bc.target_since >= single_limit then
         mark_unattackable(state, target_enemy.entity_id)
         reset_clear_target(bc)
         return true
@@ -699,7 +733,7 @@ function M.step_clear(state, ctx, scene, dt, deps)
     if not bc.logged then
         bc.logged = true
         if ctx and ctx.log then
-            ctx.log(("自动收集 · 进战自动清理【%s】"):format(target_enemy.name or "怪物"))
+            ctx.log((mimic_active and "自动收集 · 正在清理宝箱怪【%s】" or "自动收集 · 进战自动清理【%s】"):format(target_enemy.name or "怪物"))
         end
     end
 
@@ -713,8 +747,9 @@ function M.step_clear(state, ctx, scene, dt, deps)
         return true
     elseif res == "killed" then
         bc.killed = bc.killed + 1
+        if mimic_active then state.mimic_combat.killed = true end
         reset_clear_target(bc)
-        deps.progress(state, ("战斗中，已清理 %d 只怪物，等待脱战"):format(bc.killed))
+        deps.progress(state, mimic_active and "宝箱怪已击杀，等待脱战" or ("战斗中，已清理 %d 只怪物，等待脱战"):format(bc.killed))
         return true
     elseif res == "damaged" then
         bc.ever_damaged = true
@@ -728,7 +763,7 @@ function M.step_clear(state, ctx, scene, dt, deps)
         return true
     else
         bc.no_damage_since = bc.no_damage_since or bc.elapsed
-        local timeout = bc.ever_damaged and CFG.phase_lock_timeout or CFG.no_damage_timeout
+        local timeout = bc.ever_damaged and CFG.phase_lock_timeout or no_damage_limit
         if bc.ever_damaged then
             bc.retry_at = bc.elapsed + CFG.phase_lock_retry_interval
             deps.progress(state, ("战斗中，【%s】锁血/转阶段，等待继续清理"):format(target_enemy.name or "怪物"))
