@@ -37,7 +37,7 @@ end
 local function next_round(r)
     r.number = r.number + 1
     r.first, r.until_at, r.poll_at, r.check_at, r.check_gen = nil, nil, nil, nil, nil
-    r.empty, r.visited, r.checked, r.poll_gen = 0, {}, {}, nil
+    r.empty, r.visited, r.checked, r.poll_gen, r.has_known_due = 0, {}, {}, nil, nil
 end
 
 -- 只有真实结算才能取消空图确认。元素兜底的击杀不改变指定系列的路线和计时。
@@ -63,10 +63,14 @@ function M.credit(state, id, killed)
     end
 end
 
-function M.kill(state, id)
+function M.kill(state, id, server_due)
     state.killed = state.killed + 1
     state.consecutive_load_stalls = 0
     M.credit(state, id, true)
+    local respawn = state.options and state.options.respawn
+    if id and respawn and respawn.on_kill and not state.hybrid_fallback then
+        respawn.on_kill(state.map_id, id, server_due)
+    end
 end
 
 function M.replaying(state)
@@ -153,7 +157,7 @@ end
 local function countdown(state, progress)
     local r = state.grind_round
     local left = math.max(0, math.ceil(r.until_at - r.now))
-    local reason = r.first and "等待首批奇波刷新" or "本轮无击杀，等待重查"
+    local reason = (r.first or r.has_known_due) and "等待首批奇波刷新" or "本轮无击杀，等待重查"
     local text = ("双图暂无目标 · %s（%02d:%02d）"):format(reason, left // 60, left % 60)
     if state.last_status_text ~= text then progress(state, text) end
 end
@@ -189,17 +193,40 @@ function M.before_pick(state, ctx, scene, actions, progress)
     return true
 end
 
-local function finish(state, ctx, scene, actions, session, progress)
+local function finish(state, ctx, scene, actions, session, progress, known_due, known_origin, skipped_switch)
     local r = state.grind_round
+    local respawn = state.options and state.options.respawn
+    if respawn and respawn.flush then pcall(respawn.flush, true) end
     if state.options.once then
         state.round_complete = true
-        progress(state, "双图已确认，本轮完成")
+        progress(state, skipped_switch and "双图目标均在刷新冷却中，本轮完成" or "双图已确认，本轮完成")
         return true
     end
-    r.until_at = (r.first or r.now) + REFRESH
+    local cur_due = scene and scene.kibo_cooled_due
+    if cur_due and cur_due <= r.now then cur_due = nil end
+    local due
+    if known_due and known_due > r.now then
+        due = known_due
+        r.has_known_due = true
+        if known_origin then r.origin = known_origin end
+    elseif r.first then
+        due = r.first + REFRESH
+        if cur_due and cur_due < due then
+            due = cur_due
+        end
+    elseif cur_due then
+        due = cur_due
+        r.has_known_due = true
+        r.origin = r.origin or scene.map_id
+    else
+        due = r.now + REFRESH
+    end
+    r.until_at = due
     r.poll_at, r.poll_gen = r.now + 10, nil
+    local reason_log = skipped_switch and "按冷却表免切图等待刷新"
+        or (r.first and "按首杀时间刷新" or (r.has_known_due and "按已知冷却时间刷新" or "无击杀，十分钟后复查"))
     log(ctx, ("第 %d 轮结束 · 记录 %d 个点位 · %s · 剩余 %d 秒"):format(
-        r.number, r.count, r.first and "按首杀时间刷新" or "无击杀，十分钟后复查",
+        r.number, r.count, reason_log,
         math.max(0, math.ceil(r.until_at - r.now))))
     if r.now >= r.until_at then
         restart(state, ctx, scene, actions, progress)
@@ -224,6 +251,19 @@ function M.exhausted(state, ctx, scene, actions, session, progress)
         return true
     end
     local target = scene.map_id == 100 and 101 or 100
+    -- 本图目标均在冷却且另一张图目标也全部记录在冷却中时，直接进入首批刷新倒计时，避免重启后无意义来回切图。
+    local cur_due = scene and scene.kibo_cooled_due
+    if r.empty == 0 and cur_due and cur_due > r.now and can_visit(state, target)
+        and actions and actions.inspect_other_map_respawn then
+        local ok_o, other = pcall(actions.inspect_other_map_respawn, scene, target, state.options)
+        if ok_o and other and other.all_cooled and other.min_due and other.min_due > r.now then
+            local min_due, min_map = cur_due, scene.map_id
+            if other.min_due < min_due then
+                min_due, min_map = other.min_due, target
+            end
+            return finish(state, ctx, scene, actions, session, progress, min_due, min_map, true)
+        end
+    end
     if not r.check_at then
         if not can_visit(state, target) then return false end
         r.check_at = state.clock + RECHECK

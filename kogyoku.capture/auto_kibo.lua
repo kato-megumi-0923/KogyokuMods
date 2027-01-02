@@ -133,6 +133,16 @@ local function format_progress(state, text)
     format_summary(state, "一键刷怪 · " .. (state.hybrid_fallback and "等待指定刷新，元素模式 · " or "") .. text)
 end
 
+local function credit_kill(state, scene, pid)
+    local srv_due
+    local respawn = state.options and state.options.respawn
+    if pid and respawn and scene and actions.read_point_next_refresh then
+        local now = (state.grind_round and state.grind_round.now) or (respawn.now and respawn.now()) or 0
+        srv_due = actions.read_point_next_refresh(scene, pid, now)
+    end
+    rounds.kill(state, pid, srv_due)
+end
+
 local function query_catch_state(scene, handle, entity_id)
     if actions.catch_state then
         local st, busy = actions.catch_state(scene, handle, entity_id)
@@ -287,6 +297,8 @@ local function reconcile_last_catch(state, ctx, scene, cur, gstatus, info)
 end
 
 function M.stop(state, message, scene, stop_opts)
+    local respawn = state.options and state.options.respawn
+    if respawn and respawn.flush then pcall(respawn.flush, true) end
     session.finish(state, scene)
     local was_running = state.running
     local cur = state.current
@@ -601,7 +613,7 @@ local function poll_deaths(state, ctx, scene, cur)
         if actions.death_confirmed(scene, m) then
             if not m.wmid or m.wmid == cur.id then cur.killed_slots[m.slot] = true end
             if cur.nearby_retry then cur.nearby_retry[id] = math.huge end
-            rounds.kill(state, m.wmid or cur.id)
+            credit_kill(state, scene, m.wmid or cur.id)
             cur.death_checks[id] = nil
         elseif state.clock - check.since >= phase_lock_timeout then
             cur.death_checks[id] = nil
@@ -639,7 +651,7 @@ local function poll_late_deaths(state, scene)
         if state.clock > check.deadline then
             state.late_deaths[id] = nil
         elseif actions.death_confirmed(scene, check.member) then
-            rounds.kill(state, check.member.wmid or check.wmid)
+            credit_kill(state, scene, check.member.wmid or check.wmid)
             state.late_deaths[id] = nil
             format_progress(state, state.last_status_text or "继续刷怪")
         end
@@ -1779,13 +1791,13 @@ local function add_nearby(state, scene, cur, list, catch_slot, catch_id, loading
     end
 end
 
-local function nearby_result(state, cur, m, res)
+local function nearby_result(state, scene, cur, m, res)
     if res == "pending_death" then
         track_death(state, cur, m)
     elseif res == "killed" then
         if m.wmid == cur.id then cur.killed_slots[m.slot] = true end
         cur.nearby_retry[m.entity_id] = math.huge
-        rounds.kill(state, m.wmid or cur.id)
+        credit_kill(state, scene, m.wmid or cur.id)
     elseif res ~= "damaged" and res ~= "probing" and res ~= "waiting_text" then
         cur.nearby_retry[m.entity_id] = state.clock + 1
     end
@@ -1833,7 +1845,7 @@ local function sweep_loading_neighbors(state, scene, cur, info)
             state.late_deaths[m.entity_id] = {member = m, deadline = until_time, loading_neighbor = true}
             cur.nearby_retry[m.entity_id] = until_time
         else
-            nearby_result(state, cur, m, res)
+            nearby_result(state, scene, cur, m, res)
         end
     end)
 end
@@ -1848,7 +1860,7 @@ local function defend_catch(state, scene, cur, slot, entity_id)
             M.stop(state, "地图已切换，一键刷怪已停止", scene)
             return false
         end
-        nearby_result(state, cur, m, res)
+        nearby_result(state, scene, cur, m, res)
     end)
     return true
 end
@@ -2212,7 +2224,7 @@ local function step_process(state, ctx, scene, cur, info)
                 return false
             end
             if m.wmid and m.wmid ~= cur.id then
-                nearby_result(state, cur, m, res)
+                nearby_result(state, scene, cur, m, res)
                 return
             end
             local attempt = cur.attempts[m.entity_id] or {damaged = cur.damaged_slots[m.slot]}
@@ -2226,7 +2238,7 @@ local function step_process(state, ctx, scene, cur, info)
                 stalled = "等待奇波转阶段或确认死亡"
             elseif res == "killed" then
                 cur.killed_slots[m.slot] = true
-                rounds.kill(state, m.wmid or cur.id)
+                credit_kill(state, scene, m.wmid or cur.id)
                 killed = true
             elseif res == "damaged" then
                 attempt.damaged, attempt.since, attempt.retry_at = true, nil, nil
@@ -2599,6 +2611,18 @@ local function format_wait_text(base_text, elapsed_sec)
     return ("%s（点「停止」结束）"):format(base_text)
 end
 
+-- 单图等待刷新时，若当前地图存在已知冷却中的目标点位，优先展示首批精确刷新倒计时，否则回落到已等待正计时。
+local function format_single_wait(state, scene, base_text, elapsed_sec)
+    local due = scene and scene.kibo_cooled_due
+    local now = (state.grind_round and state.grind_round.now) or 0
+    if due and now > 0 and due > now then
+        local left = math.max(1, math.ceil(due - now))
+        return ("%s（剩余 %02d:%02d · 点「停止」结束）"):format(base_text, left // 60, left % 60), -left
+    end
+    local waited = math.max(0, math.floor(tonumber(elapsed_sec) or 0))
+    return format_wait_text(base_text, waited), waited
+end
+
 -- 仅在波次间隙且无未决结算时切换混合模式（指定系列 <-> 元素兜底），切换后必须完成新扫描再选点。
 local function switch_hybrid(state, scene, fallback)
     state.hybrid_fallback, state.hybrid_checking = fallback or nil, (not fallback) or nil
@@ -2683,6 +2707,12 @@ local function acquire_target(state, scene, dt, ctx)
         return false
     end
     state.scan_in = (state.scan_in or 0) - dt
+    local cooled_due = scene and scene.kibo_cooled_due
+    local now_ts = (state.grind_round and state.grind_round.now) or 0
+    if cooled_due and now_ts > 0 and now_ts >= cooled_due then
+        scene.kibo_cooled_due = nil
+        state.scan_in = 0
+    end
     if state.scan_in <= 0 then
         state.await_scan = scene.kibo_scan_generation or 0
         actions.begin_scan(scene)
@@ -2692,9 +2722,12 @@ local function acquire_target(state, scene, dt, ctx)
     if not state.waiting_respawn then
         state.waiting_respawn = true
         state.waiting_since = state.clock or 0
-        state.waiting_text_sec = 0
+        local wait_msg, wait_key = format_single_wait(state, scene, base_wait, 0)
+        state.waiting_text_sec = wait_key
         state.waiting_base_text = base_wait
         session.waiting(state)
+        local respawn = state.options and state.options.respawn
+        if respawn and respawn.flush then pcall(respawn.flush, true) end
         if ctx and ctx.log then
             local st = scene and scene.kibo_scan_stats
             local nearby_note = ""
@@ -2731,7 +2764,7 @@ local function acquire_target(state, scene, dt, ctx)
             end
             local drop_note = ""
             if st and type(st.drops) == "table" then
-                local keys = {"rec_nosync", "area_neg", "no_row", "no_grp", "no_en", "wm_filt", "unit_blk", "unit_dead", "no_pos", "excl_rng", "rand_nosync", "boss_nosync", "inactive", "complete", "rec_inact", "vis0"}
+                local keys = {"rec_nosync", "area_neg", "no_row", "no_grp", "no_en", "wm_filt", "unit_blk", "unit_dead", "no_pos", "excl_rng", "rand_nosync", "boss_nosync", "inactive", "complete", "rec_inact", "vis0", "respawn_cd"}
                 local parts = {}
                 for _, k in ipairs(keys) do
                     local v = st.drops[k]
@@ -2750,13 +2783,15 @@ local function acquire_target(state, scene, dt, ctx)
                 ctx.log(("一键刷怪 · 暂无符合筛选的目标，进入等待刷新（每 %ds 自动重扫%s%s）"):format(rescan_interval, filter_note, nearby_note))
             end
         end
-        format_progress(state, format_wait_text(base_wait, 0))
+        local init_msg = format_single_wait(state, scene, base_wait, 0)
+        format_progress(state, init_msg)
     else
         local waited = math.max(0, math.floor((state.clock or 0) - (state.waiting_since or state.clock or 0)))
-        if waited ~= state.waiting_text_sec or base_wait ~= state.waiting_base_text then
-            state.waiting_text_sec = waited
+        local wait_msg, wait_key = format_single_wait(state, scene, base_wait, waited)
+        if wait_key ~= state.waiting_text_sec or base_wait ~= state.waiting_base_text then
+            state.waiting_text_sec = wait_key
             state.waiting_base_text = base_wait
-            format_progress(state, format_wait_text(base_wait, waited))
+            format_progress(state, wait_msg)
         end
     end
     -- 指定系列均处于刷新冷却时，若开启元素兜底则自动切换至元素模式继续刷怪（每 4 秒核对主系列刷新）。
@@ -2783,6 +2818,8 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
         return
     end
     rounds.tick(state, ctx)
+    local respawn = state.options and state.options.respawn
+    if respawn and respawn.flush then pcall(respawn.flush, false) end
     local sw_active = state.diff_switch
     local rv_active = state.party_revive
     local allow_transit_map = sw_active and sw_active.used_transit
@@ -2864,8 +2901,9 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
             if not rounds.show_countdown(state, format_progress) then
                 local waited = math.max(0, math.floor((state.clock or 0) - (state.waiting_since or state.clock or 0)))
                 local base_wait = state.waiting_base_text or resolve_wait_base_text(state, nil)
-                state.waiting_text_sec = waited
-                format_progress(state, format_wait_text(base_wait, waited))
+                local wait_msg, wait_key = format_single_wait(state, scene, base_wait, waited)
+                state.waiting_text_sec = wait_key
+                format_progress(state, wait_msg)
             end
         end
     end
@@ -3028,6 +3066,8 @@ function M.tick(state, ctx, scene, dt, allowed, pause_reason)
         elseif load_stalled(state, cur, info) then
             state.consecutive_load_stalls = (state.consecutive_load_stalls or 0) + 1
             if cur.target and cur.target.no_server_data and not (info and info.server_confirmed) then
+                local respawn = state.options and state.options.respawn
+                if respawn and respawn.on_empty then respawn.on_empty(state.map_id, cur.id) end
                 abandon_current(state, ctx, "未确认奇波点位无刷怪，跳过", unconfirmed_empty_cooldown, true, scene)
             else
                 abandon_current(state, ctx, "奇波加载停滞，稍后重试", fail_cooldown, false, scene)

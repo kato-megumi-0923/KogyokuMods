@@ -7,6 +7,7 @@ local planner = require("planner")
 local results = require("results")
 local grind_targets = require("grind_targets")
 local grind_world = require("grind_world")
+local grind_respawn = require("grind_respawn")
 local daily_job = require("daily_job")
 
 local mod = { manages_status = true }
@@ -42,6 +43,7 @@ local RELOAD_SENTINEL = "__KOGYOKU_CAPTURE_RELOAD__"
 local grind_mods = {}
 local grind_scene = nil
 local grind_state = { running = false }
+local grind_respawn_store = grind_respawn.new()
 local kibo_hk = nil
 local last_grind_craft_at = -999
 local grind_lock_check_at = 0
@@ -260,6 +262,59 @@ local function build_grind_options(g, ctx, opts)
     fallback_hand_card = opts.fallback_hand_card,
     cur_ball = world.cur_ball or 0,
   }
+  local function respawn_now()
+    return (ctx and type(ctx.now) == "function") and (tonumber(ctx.now()) or 0) or 0
+  end
+  local function respawn_read(name)
+    if ctx and type(ctx.read_state) == "function" then
+      local ok, raw = pcall(ctx.read_state, name)
+      if ok and type(raw) == "string" and raw ~= "" then return raw end
+    end
+    if runtime.helper_ready and g then
+      local raw = call_bridge(g, string.format("read_state_file(%q)", name))
+      if type(raw) == "string" and raw ~= RELOAD_SENTINEL and raw ~= "" then return raw end
+    end
+    return ""
+  end
+  local function respawn_write(name, content)
+    if ctx and type(ctx.write_state) == "function" then
+      return ctx.write_state(name, content)
+    end
+    return false
+  end
+  grind_respawn.load(grind_respawn_store, respawn_read, respawn_now())
+  local respawn_api = {
+    now = respawn_now,
+    get_due = function(map_id, pid)
+      return grind_respawn.get_due(grind_respawn_store, world.uid, map_id, pid, respawn_now())
+    end,
+    on_kill = function(map_id, pid, server_due)
+      local now = respawn_now()
+      if server_due and server_due > now then
+        grind_respawn.record(grind_respawn_store, world.uid, map_id, pid, server_due, "srv", now)
+      elseif now > 0 then
+        grind_respawn.record(grind_respawn_store, world.uid, map_id, pid, now + grind_respawn.DEFAULT_KILL_CD, "kill", now)
+      end
+    end,
+    on_server_due = function(map_id, pid, server_due)
+      local now = respawn_now()
+      if server_due and server_due > now then
+        grind_respawn.record(grind_respawn_store, world.uid, map_id, pid, server_due, "srv", now)
+      end
+    end,
+    on_empty = function(map_id, pid)
+      local now = respawn_now()
+      if now > 0 then
+        grind_respawn.record(grind_respawn_store, world.uid, map_id, pid, now + grind_respawn.EMPTY_CONFIRM_CD, "empty", now)
+      end
+    end,
+    on_alive = function(map_id, pid)
+      grind_respawn.clear(grind_respawn_store, world.uid, map_id, pid)
+    end,
+    flush = function(force)
+      return grind_respawn.flush(grind_respawn_store, respawn_write, respawn_now(), force == true)
+    end,
+  }
   return {
     pet_ids = pet_ids,
     elements = elements,
@@ -268,6 +323,7 @@ local function build_grind_options(g, ctx, opts)
     keep_flash = opts.kibo_keep_flash ~= false,
     max_diff_on_special = opts.kibo_max_diff_on_special == true,
     dual_map = opts.dual_map == true,
+    respawn = respawn_api,
     can_switch_world = function(target_map_id)
       if planner and planner.has_grind_targets then
         return planner.has_grind_targets(target_map_id, pet_ids, elements, any_elem)
@@ -1835,6 +1891,10 @@ function mod.on_stop(ctx)
   local g = ctx and ctx.game
   if grind_state.running and grind_mods.auto_kibo then
     pcall(grind_mods.auto_kibo.stop, grind_state, "模组已停用", grind_scene)
+  end
+  if ctx and type(ctx.write_state) == "function" then
+    local now = (type(ctx.now) == "function") and (tonumber(ctx.now()) or 0) or 0
+    pcall(grind_respawn.flush, grind_respawn_store, ctx.write_state, now, true)
   end
   if grind_mods.kibo_session then
     pcall(grind_mods.kibo_session.unload, grind_state, ctx, grind_scene)

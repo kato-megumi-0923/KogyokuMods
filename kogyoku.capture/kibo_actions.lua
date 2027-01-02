@@ -13,6 +13,7 @@ local CFG = {
     bool_arg = {"System.Boolean"},
     str_arg = {"System.String"},
     obj_type_arg = {"Lens.Gameplay.Modules.Azur.EWorldObjectType"},
+    int_obj_type_arg = {"System.Int32", "Lens.Gameplay.Modules.Azur.EWorldObjectType"},
     script_args = {"System.String", "System.String", "XLua.LuaTable"},
     inject_sig = {
         "System.Int32", "System.Int32", "System.Int32", "System.Int32",
@@ -529,6 +530,8 @@ function M.begin_scan(scene)
         active_count = 0,
         unconfirmed_count = 0,
         matched_count = 0,
+        cooled_count = 0,
+        cooled_due = nil,
         drops = {}
     }
     return true
@@ -587,19 +590,93 @@ local function bump_drop(scan, key)
     end
 end
 
+local function read_record_next_refresh(g, record, now)
+    if not g or not record then return nil end
+    local ok, raw = pcall(g.get, record, "nextRefreshTime")
+    local nt = ok and tonumber(raw) or 0
+    if nt <= 0 then return nil end
+    now = tonumber(now) or 0
+    if now > 0 and (nt <= now or nt > now + 1800) then return nil end
+    return math.floor(nt)
+end
+
+-- 只读获取指定点位在服务端 ObjectServerData 中的精确下次刷新时间（仅限普通刷新周期 <= 30 分钟）。
+function M.read_point_next_refresh(scene, wmid, now)
+    if not scene or not scene.g or not scene.world or not wmid then return nil end
+    local g = scene.g
+    local ok_r, root = pcall(g.invoke, scene.world, "get_service", CFG.none)
+    local service = ok_r and root and g.get(root, "map")
+    if not service then return nil end
+    local ok_sd, record = pcall(g.invoke, service, "GetServerData", CFG.int_arg, wmid)
+    if not ok_sd or not record then return nil end
+    return read_record_next_refresh(g, record, now)
+end
+
+local function note_cooled(scan, due)
+    if not scan or not due or due <= 0 then return end
+    scan.cooled_count = (scan.cooled_count or 0) + 1
+    if not scan.cooled_due or due < scan.cooled_due then
+        scan.cooled_due = due
+    end
+end
+
+local function row_matches_kill_options(scene, scan, wmid, options)
+    if not options or not scan or not scan.worldmap_table or not scan.group_table or not scan.enemy_table then
+        return false
+    end
+    local row = get_worldmap_row(scene, scan.worldmap_table, wmid)
+    if not row or not row.expand_id or row.expand_id <= 0 then return false end
+    if row.area_id ~= nil and row.area_id < 0 then return false end
+    if U.is_mythical_group(scene.map_id, wmid, row.spawner_id) or row.spawner_id == 99012 then
+        return false
+    end
+    local enemy_ids = get_group_enemies(scene, scan.group_table, row.expand_id, false)
+    if not enemy_ids then return false end
+    for i = 1, #enemy_ids do
+        local einfo = get_enemy_info(scene, scan.enemy_table, enemy_ids[i])
+        if einfo and einfo.is_kibo and U.should_kill_info(einfo, options) then
+            return true
+        end
+    end
+    return false
+end
+
+local function note_dead_respawn(scene, scan, wmid, record, options, affix)
+    local respawn = options and options.respawn
+    if affix or not respawn then return end
+    local now = respawn.now and respawn.now() or 0
+    local srv_due = record and read_record_next_refresh(scene.g, record, now) or nil
+    if srv_due and respawn.on_server_due then
+        respawn.on_server_due(scene.map_id, wmid, srv_due)
+    end
+    local due = srv_due or (respawn.get_due and respawn.get_due(scene.map_id, wmid))
+    if due and row_matches_kill_options(scene, scan, wmid, options) then
+        note_cooled(scan, due)
+    end
+end
+
 local function evaluate_group_record(scene, scan, wmid, options, affix)
     local g = scene.g
     local service = scan.service
     if U.is_mythical_group(scene.map_id, wmid, nil) then return end
     -- checked: the group state is known, so a stale Special Kibo marker for it can be dropped.
-    local function absent()
+    local function absent(rec)
+        note_dead_respawn(scene, scan, wmid, rec, options, affix)
         scan.checked[wmid] = true
         if world.observe_caught_special then
             pcall(world.observe_caught_special, scene, wmid, nil, nil, nil)
         end
     end
-    if g.invoke(service, "IsObjectActive", CFG.int_arg, wmid) ~= true then bump_drop(scan, "inactive"); return absent() end
-    if g.invoke(service, "IsObjectComplete", CFG.int_arg, wmid) ~= false then bump_drop(scan, "complete"); return absent() end
+    if g.invoke(service, "IsObjectActive", CFG.int_arg, wmid) ~= true then
+        bump_drop(scan, "inactive")
+        local ok_sd, rec = pcall(g.invoke, service, "GetServerData", CFG.int_arg, wmid)
+        return absent(ok_sd and rec or nil)
+    end
+    if g.invoke(service, "IsObjectComplete", CFG.int_arg, wmid) ~= false then
+        bump_drop(scan, "complete")
+        local ok_sd, rec = pcall(g.invoke, service, "GetServerData", CFG.int_arg, wmid)
+        return absent(ok_sd and rec or nil)
+    end
     local record = g.invoke(service, "GetServerData", CFG.int_arg, wmid)
     local sync, sync_class, is_random, visible, vis_cnt
     local no_server_data = false
@@ -608,7 +685,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
         if g.get(record, "mapId") ~= scene.map_id then bump_drop(scan, "map_diff"); return end
         if g.get(record, "active") ~= true or g.get(record, "complete") ~= false then
             bump_drop(scan, "rec_inact")
-            return absent()
+            return absent(record)
         end
         sync = g.get(record, "_syncData")
         if sync then
@@ -616,11 +693,11 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
             is_random = sync_class == "Azur.Gameplay.World.Service.Map.RandomEnemyGroupSync"
             if not is_random and sync_class ~= "Azur.Gameplay.World.Service.Map.EnemyGroupSync" then
                 bump_drop(scan, "sync_cls")
-                return absent()
+                return absent(record)
             end
             visible = g.invoke(sync, "get_VisibleEnemies", CFG.none)
             vis_cnt = visible and g.invoke(visible, "get_Count", CFG.none) or 0
-            if vis_cnt <= 0 then bump_drop(scan, "vis0"); return absent() end
+            if vis_cnt <= 0 then bump_drop(scan, "vis0"); return absent(record) end
             scan.active_count = (scan.active_count or 0) + 1
         else
             -- record 存在但 _syncData 为空时，若本地 WorldUnit 已加载且带 m_SyncData 则回退读取，
@@ -629,7 +706,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
             if pre_unit then
                 local us, ucls, urand, uvis, ucnt = U.read_unit_enemy_sync(g, pre_unit)
                 if us then
-                    if ucnt <= 0 then bump_drop(scan, "uvis0"); return absent() end
+                    if ucnt <= 0 then bump_drop(scan, "uvis0"); return absent(record) end
                     sync, sync_class, is_random, visible, vis_cnt = us, ucls, urand, uvis, ucnt
                     scan.active_count = (scan.active_count or 0) + 1
                 end
@@ -640,7 +717,7 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
         if pre_unit then
             local us, ucls, urand, uvis, ucnt = U.read_unit_enemy_sync(g, pre_unit)
             if us then
-                if ucnt <= 0 then bump_drop(scan, "uvis0"); return absent() end
+                if ucnt <= 0 then bump_drop(scan, "uvis0"); return absent(nil) end
                 sync, sync_class, is_random, visible, vis_cnt = us, ucls, urand, uvis, ucnt
                 scan.active_count = (scan.active_count or 0) + 1
             end
@@ -804,6 +881,23 @@ local function evaluate_group_record(scene, scan, wmid, options, affix)
     if not has_catch and not has_kill then return end
     local is_boss = catch_boss or has_boss_kill
 
+    local respawn = options and options.respawn
+    if respawn then
+        if no_server_data then
+            if not has_catch and respawn.get_due then
+                local due = respawn.get_due(scene.map_id, wmid)
+                if due then
+                    bump_drop(scan, "respawn_cd")
+                    note_cooled(scan, due)
+                    return
+                end
+            end
+        elseif sync and respawn.on_alive then
+            -- 服务端已同步到活怪时立即清除本地冷却记录，绝不误跳过已刷新的奇波。
+            respawn.on_alive(scene.map_id, wmid)
+        end
+    end
+
     local has_loaded_entity = false
     if unit then
         local ok_gb, blocked = pcall(g.get, unit, "m_IsAOICreationBlockedByGroup")
@@ -935,9 +1029,12 @@ function M.scan_step(scene, options)
             active = scan.active_count or 0,
             unconfirmed = scan.unconfirmed_count or 0,
             matched = scan.matched_count or 0,
+            cooled = scan.cooled_count or 0,
             special = #scan.specials,
             drops = scan.drops,
         }
+        scene.kibo_cooled_due = scan.cooled_due
+        scene.kibo_cooled_count = scan.cooled_count or 0
         scene.kibo_scan_generation = (scene.kibo_scan_generation or 0) + 1
         if world.collect_live_monster_specials then
             pcall(world.collect_live_monster_specials, scene, scan.marker_specials, scan)
@@ -948,6 +1045,98 @@ function M.scan_step(scene, options)
         return matches
     end
     return nil
+end
+
+-- 纯本地只读检查另一张大世界地图的匹配点位是否已全部处于刷新冷却中，避免双图重启时无意义来回切图。
+function M.inspect_other_map_respawn(scene, target_map_id, options)
+    local respawn = options and options.respawn
+    if not scene or not scene.g or not scene.world or not target_map_id or not respawn or not respawn.get_due then
+        return nil
+    end
+    local g = scene.g
+    local ok_r, root = pcall(g.invoke, scene.world, "get_service", CFG.none)
+    local service = ok_r and root and g.get(root, "map")
+    if not service then return nil end
+    local worldmap_table = find_class(scene, "worldmap_table", "Azur.Gameplay.Table", "TDWorldmapTable")
+    local group_table = find_class(scene, "kibo_group_table", "Azur.Gameplay.Table", "TDWorldEnemyGroupTable")
+    local enemy_table = find_class(scene, "kibo_enemy_table", "Azur.Gameplay.Table", "TDEnemyTable")
+    if not worldmap_table or not group_table or not enemy_table then return nil end
+
+    scene.kibo_other_rows = scene.kibo_other_rows or {}
+    local rows = scene.kibo_other_rows[target_map_id]
+    if not rows then
+        local ok_ids, ids_arr = pcall(g.invoke, service, "GetObjectsIdByType", CFG.int_obj_type_arg, target_map_id, CFG.fixed_enemies_type)
+        if not ok_ids or not ids_arr then return nil end
+        local ids, seen = {}, {}
+        append_ids(g, ids_arr, ids, seen)
+        if #ids == 0 then return nil end
+        rows = {}
+        for i = 1, #ids do
+            local id = ids[i]
+            local ok_row, row = pcall(g.invoke, worldmap_table, "GetDataNullable", CFG.two_ints, id, target_map_id)
+            if ok_row and row then
+                local ok_sp, sp = pcall(g.invoke, row, "get_spawnerId", CFG.none)
+                local ok_exp, exp_id = pcall(g.invoke, row, "get_expandId", CFG.none)
+                local ok_area, area = pcall(g.invoke, row, "get_AreaId", CFG.none)
+                local area_num = (ok_area and type(area) == "number") and area or nil
+                if ok_sp and ok_exp and (exp_id or 0) > 0
+                    and (not area_num or area_num >= 0)
+                    and sp ~= 99012 and not U.is_mythical_group(target_map_id, id, sp) then
+                    rows[#rows + 1] = { id = id, spawner_id = sp, expand_id = exp_id }
+                end
+            end
+        end
+        if #rows > 0 then
+            scene.kibo_other_rows[target_map_id] = rows
+        else
+            return nil
+        end
+    end
+
+    local total, cooled, min_due = 0, 0, nil
+    for i = 1, #rows do
+        local row = rows[i]
+        local is_boss_row = row.spawner_id == CFG.boss_spawner_id
+        if not is_boss_row or options.kill_boss ~= false then
+            local enemy_ids = get_group_enemies(scene, group_table, row.expand_id, false)
+            if enemy_ids then
+                local matched, boss_enemy_id = false, nil
+                for j = 1, #enemy_ids do
+                    local eid = enemy_ids[j]
+                    local einfo = get_enemy_info(scene, enemy_table, eid)
+                    if einfo and einfo.is_kibo and U.should_kill_info(einfo, options) then
+                        matched = true
+                        if einfo.is_boss and not boss_enemy_id then boss_enemy_id = eid end
+                    end
+                end
+                if matched then
+                    local boss_exhausted = false
+                    if is_boss_row and boss_enemy_id then
+                        local ok_bc, used = pcall(g.invoke, service, "GetBossRefreshCount", CFG.two_ints, target_map_id, boss_enemy_id)
+                        if ok_bc and type(used) == "number" and used >= 5 then
+                            boss_exhausted = true
+                        end
+                    end
+                    if not boss_exhausted then
+                        total = total + 1
+                        local due = respawn.get_due(target_map_id, row.id)
+                        if due then
+                            cooled = cooled + 1
+                            if not min_due or due < min_due then
+                                min_due = due
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return {
+        total = total,
+        cooled = cooled,
+        all_cooled = total > 0 and cooled == total,
+        min_due = min_due,
+    }
 end
 
 -- 独立于全图重扫，每 0.5 秒分批抽查本图已知指定系列点位是否已提前刷新。

@@ -21,7 +21,7 @@ $srcFiles = @(
   "config.lua", "world_state.lua", "tour_runner.lua",
   "daily_job.lua",
   "data_points.lua", "data_work.lua", "work_points.lua",
-  "grind_targets.lua", "grind_world.lua", "grind_move.lua", "grind_round.lua",
+  "grind_targets.lua", "grind_world.lua", "grind_move.lua", "grind_round.lua", "grind_respawn.lua",
   "kibo_actions.lua", "kibo_session.lua", "auto_kibo.lua", "kibo_hotkey.lua",
   "README.md"
 )
